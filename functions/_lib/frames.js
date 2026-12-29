@@ -45,7 +45,9 @@ export const MAX_CANVAS_PIXELS = 16777216;
 export function validateFrame(f) {
   if (!f || typeof f !== 'object') return 'invalid_frame';
   if (!ID_RE.test(String(f.id || ''))) return 'invalid_id';
-  const w = Number(f.canvasWidth), h = Number(f.canvasHeight);
+  /* the canvas lives inside config, which is what the panel sends */
+  const canvas = (f.config && f.config.canvasWidth != null) ? f.config : f;
+  const w = Number(canvas.canvasWidth), h = Number(canvas.canvasHeight);
   if (!Number.isFinite(w) || !Number.isFinite(h) || w < 200 || h < 200) return 'invalid_canvas';
   if (w * h > MAX_CANVAS_PIXELS) return 'canvas_too_large';
   const name = String(f.name || '').trim();
