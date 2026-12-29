@@ -733,7 +733,9 @@
 }
 
 @media (max-width: 900px) {
-  .fc-layers { top: auto; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 46%; }
+  /* the zoom controls live at bottom:14px, so the layers bar sits above them
+     instead of on top of them */
+  .fc-layers { top: auto; bottom: calc(142px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 42%; }
   .fc-layer { padding: 9px 10px; }
   .fc-layer__move button { min-width: 44px; height: 44px; }
 }

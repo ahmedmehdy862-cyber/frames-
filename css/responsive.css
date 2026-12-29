@@ -90,7 +90,7 @@
     max-width: calc(100% - 24px);
     padding: 10px 14px;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: center;
   }
   .canvas-controls .form-range { width: 90px; }
