@@ -1,5 +1,12 @@
 [
   {
+    "id": "lockprobe-h5gwz0389amz",
+    "name": "إطار تجربة الأقفال",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp"
+  },
+  {
     "id": "midnight-gold",
     "name": "Midnight Gold — شهادة أنيقة",
     "visibility": "public",
