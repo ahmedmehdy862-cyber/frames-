@@ -193,7 +193,7 @@ ul, ol { list-style: none; }
 
 .logo__mark svg { position: relative; z-index: 1; color: var(--gold-bright); }
 
-.logo__mark .star-8 { color: var(--gold-bright); filter: drop-shadow(0 0 6px rgba(201,163,92,0.6)); }
+.logo__mark .star-8 { color: var(--gold-bright); }
 
 .logo__mark::after {
   content: '';
@@ -229,7 +229,7 @@ ul, ol { list-style: none; }
   position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
   width: 4px; height: 4px; border-radius: 50%;
   background: var(--amber);
-  box-shadow: 0 0 8px var(--amber);
+
 }
 
 /* Mobile menu */
@@ -312,7 +312,7 @@ ul, ol { list-style: none; }
 .hero__tag-dot {
   width: 6px; height: 6px; border-radius: 50%;
   background: var(--amber);
-  box-shadow: 0 0 10px var(--amber);
+
   animation: pulse 2.5s ease-in-out infinite;
 }
 
@@ -387,7 +387,7 @@ ul, ol { list-style: none; }
   font-size: 1.9rem; font-weight: 700;
   color: var(--amber);
   line-height: 1.25;
-  text-shadow: 0 0 24px rgba(251,174,66,0.35);
+
 }
 
 .hero-stat__label {

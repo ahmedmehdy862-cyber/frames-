@@ -220,7 +220,7 @@ body.fx {
 
 /* لوجو كبير متحرّك */
 .fx-lockup { display: flex; align-items: center; gap: clamp(12px, 2vw, 20px); direction: ltr; width: max-content; max-width: 100%; margin-bottom: 26px; }
-.fx-lockup__mark { width: clamp(50px, 7vw, 76px); animation: fxMarkIn 1.2s var(--fx-ease-spring) .2s both; filter: drop-shadow(0 0 22px rgba(228, 105, 59, .55)); }
+.fx-lockup__mark { width: clamp(50px, 7vw, 76px); animation: fxMarkIn 1.2s var(--fx-ease-spring) .2s both; }
 .fx-lockup__word {
   height: clamp(22px, 3.4vw, 36px);
   background: linear-gradient(100deg, #fff 0%, #fff 38%, #ffd2e6 46%, #ffd141 50%, #ffd2e6 54%, #fff 62%, #fff 100%); background-size: 260% 100%;
@@ -234,7 +234,7 @@ body.fx {
   display: inline-flex; align-items: center; gap: 10px; padding: 7px 16px; border-radius: 999px;
   background: var(--fx-surface); border: 1px solid var(--fx-line); color: var(--fx-muted); font-size: .85rem; font-weight: 700; margin-bottom: 20px;
 }
-.fx-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--fx-grad); box-shadow: 0 0 12px var(--fx-pink); animation: fxPulse 2s ease-in-out infinite; }
+.fx-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--fx-grad); animation: fxPulse 2s ease-in-out infinite; }
 
 .fx-hero h1 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); letter-spacing: 0; line-height: 1.35; }
 .fx-grad-text { background: var(--fx-grad-wide); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fxFlow 7s linear infinite; }
@@ -249,7 +249,7 @@ body.fx {
 /* لوحة الفريم */
 .fx-visual { position: relative; display: grid; place-items: center; min-height: 460px; perspective: 1100px; }
 .fx-ring { position: absolute; width: min(520px, 96%); aspect-ratio: 1; border-radius: 50%; border: 1px dashed rgba(255,255,255,.18); animation: fxSpin 50s linear infinite; }
-.fx-ring::before { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--fx-grad); inset: 12% auto auto 8%; box-shadow: 0 0 24px var(--fx-pink); }
+.fx-ring::before { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--fx-grad); inset: 12% auto auto 8%; }
 .fx-ring--2 { width: min(400px, 76%); animation-duration: 34s; animation-direction: reverse; border-color: rgba(228,105,59,.3); }
 .fx-plate-wrap { position: relative; animation: fxFloat 7s ease-in-out infinite; }
 .fx-plate {
@@ -317,7 +317,7 @@ body.fx {
   font-family: var(--fx-font-latin); font-weight: 800; font-size: 1.25rem; color: #fff;
   background: var(--fx-bg-2); border: 2px solid transparent;
   background-image: linear-gradient(var(--fx-bg-2), var(--fx-bg-2)), var(--fx-grad); background-origin: border-box; background-clip: padding-box, border-box;
-  box-shadow: 0 0 0 8px var(--fx-bg), 0 12px 30px rgba(228, 105, 59, .3);
+  box-shadow: 0 0 0 8px var(--fx-bg), 0 12px 30px rgba(0, 0, 0, .35);
 }
 .fx-step h3 { font-size: 1.1rem; margin-bottom: 10px; }
 .fx-step p { margin-top: 10px; color: var(--fx-muted); font-size: .94rem; line-height: 2; }
@@ -492,3 +492,8 @@ body.fx {
 /* An <img> with no src yet (placeholders filled by JS) must not paint a broken
    glyph or be announced as an image. It appears the moment it has a source. */
 img:not([src]), img[src=""], img[src="null"] { display: none; }
+
+/* الهيدر بيحمل البراند أصلًا على الموبايل — الشعار التاني في الهيرو تكرار */
+@media (max-width: 640px) {
+  .fx-lockup { display: none; }
+}

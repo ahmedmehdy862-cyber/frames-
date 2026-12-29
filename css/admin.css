@@ -17,7 +17,7 @@
 .gate__card { width: min(420px, 100%); padding: 34px 30px; border-radius: 26px; background: var(--fx-surface, #191A1F); border: 1px solid var(--fx-line, rgba(255,255,255,.1)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 30px 80px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 14px; animation: fxRise .8s var(--fx-ease, ease) both; }
 .gate__card--wide { width: min(560px, 100%); }
 .gate__brand { display: flex; align-items: center; justify-content: center; gap: 12px; direction: ltr; margin-bottom: 4px; }
-.gate__brand .logo__mark { width: 44px; filter: drop-shadow(0 0 16px rgba(228,105,59,.5)); }
+.gate__brand .logo__mark { width: 44px; }
 .gate__brand .logo__word { height: 20px; }
 .gate__card h2 { text-align: center; font-size: 1.5rem; }
 .gate__card > p { text-align: center; color: var(--fx-muted, var(--fx-muted, #B9B4AA)); margin: 0; }
