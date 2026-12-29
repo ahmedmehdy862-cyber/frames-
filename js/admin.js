@@ -1276,12 +1276,13 @@
         require_account: $('shAccount').checked,
         allow_download: $('shDownload').checked
       });
-      $('shareUrl').value = out.url;
-      $('shareNew').hidden = false;
       toast('الرابط اتعمل — انسخه دلوقتي', 'success', 6000);
       ['shLabel','shMax'].forEach(id => { if ($(id)) $(id).value = ''; });
       $('shDays').value = 30; $('shDownload').checked = true;
       await loadShares();
+      /* بعد تحديث القائمة، لأن التحديث بيخفي الصندوق في أوله */
+      $('shareUrl').value = out.url;
+      $('shareNew').hidden = false;
     } catch (e) { toast(errText(e), 'error'); }
     finally { btn.disabled = false; }
   }
