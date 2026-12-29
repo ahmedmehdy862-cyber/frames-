@@ -25,8 +25,16 @@
   --fx-accent: var(--fx-brand);
   --fx-cat-1: #7C89E8;
   --fx-cat-2: #56B08C;
-  --fx-cat-3: #D97BA0;
+  --fx-cat-3: #A98B72;
   --fx-cat-4: #D9A441;
+
+  /* Danger — للأفعال المدمّرة بس (حذف). الفيل + النص عليه 4.76:1،
+     والنص على الإنك 8.44:1، وعلى السيرفيس 7.77:1. كله AA على الأقل. */
+  --fx-danger: #E14B31;
+  --fx-danger-ink: #1B0C08;
+  --fx-danger-text: #FF8E78;
+  --fx-danger-quiet: rgba(225, 75, 49, .10);
+  --fx-danger-line: rgba(225, 75, 49, .34);
 
   /* legacy names kept: several hundred rules already read them */
   --fx-violet: var(--fx-cat-1);
@@ -161,8 +169,14 @@ body.fx {
 .btn--ghost:hover { background: var(--fx-surface-2); border-color: rgba(255,255,255,.28); transform: translateY(-2px); color: #fff; }
 .btn--dark { color: #fff; background: #1a1f3a; border: 1px solid var(--fx-line); }
 .btn--dark:hover { background: #232a4d; transform: translateY(-2px); }
-.btn--danger { color: #fff; background: #e0245e; }
-.btn--danger:hover { background: #E4693B; transform: translateY(-2px); }
+/* المدمّر هادي في حالته العادية، ومش بيتنفّذ من ضغطة واحدة:
+   أول ضغطة بتسلّحه (is-armed)، تانية بتنفّذ، وأي حاجة تانية بتلغي. */
+.btn--danger { color: var(--fx-danger-text); background: transparent; border: 1px solid var(--fx-danger-line); box-shadow: none; }
+.btn--danger:hover { color: var(--fx-danger-text); background: var(--fx-danger-quiet); border-color: var(--fx-danger-text); transform: none; box-shadow: none; }
+.btn--danger:focus-visible { outline: 2px solid var(--fx-danger-text); outline-offset: 2px; }
+.btn--danger.is-armed { color: var(--fx-danger-ink); background: var(--fx-danger); border-color: var(--fx-danger); font-weight: 800; }
+.btn--danger.is-armed:hover { color: #fff; background: #C9422C; border-color: #C9422C; }
+.btn--danger:disabled, .btn--danger[disabled] { color: rgba(185, 180, 170, .5); background: transparent; border-color: rgba(185, 180, 170, .2); opacity: 1; }
 .btn:active { transform: translateY(0) scale(.98); }
 .btn[disabled] { opacity: .55; pointer-events: none; }
 

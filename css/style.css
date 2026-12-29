@@ -20,8 +20,8 @@
 
   --violet: #E4693B;
   --violet-rgb: 228,105,59;
-  --pink: #D97BA0;
-  --pink-rgb: 217,123,160;
+  --pink: #A98B72;
+  --pink-rgb: 169,139,114;
   --orange: #D9A441;
   --orange-rgb: 217,164,65;
   --yellow: #D9A441;
@@ -44,7 +44,7 @@
   --velvet-deep: #0B0C0F;
   --velvet-2: #191A1F;
   --navy: #E4693B;
-  --navy-mid: #D97BA0;
+  --navy-mid: #A98B72;
   --navy-rgb: 228,105,59;
   --gold: #D9A441;
   --gold-bright: #D9A441;
@@ -60,7 +60,7 @@
   --text-body: #B9B4AA;
   --text-muted: #B9B4AA;
   --text-inverse: #101114;
-  --danger: #D97BA0;
+  --danger: #E14B31;
   --success: #56B08C;
 
   /* === Typography — FRAMEO === */
@@ -591,7 +591,7 @@ ul, ol { list-style: none; }
 }
 
 .btn--danger {
-  background: rgba(212,56,13,0.9); color: #fff;
+  background: var(--fx-danger, #E14B31); color: #1B0C08;
 }
 
 .btn--danger:hover {
@@ -1103,7 +1103,7 @@ ul, ol { list-style: none; }
 
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #E4693B, #D97BA0); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #E4693B, #A98B72); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--orange); }
 
 /* Empty / Error states */
@@ -1136,7 +1136,7 @@ body{ background: var(--light); }
 .logo__mark{ background: var(--gradient); color:#170E0A; border-radius: 12px; width: 36px; height: 36px; display:grid; place-items:center; overflow:hidden; }
 .logo__mark img{ width:100%; height:100%; object-fit:cover; }
 .hero{ background: var(--bg); color: #fff; position:relative; overflow:hidden; }
-.hero::before{ content:''; position:absolute; inset:0; background: radial-gradient(800px 400px at 20% 10%, rgba(228,105,59,0.25), transparent), radial-gradient(600px 300px at 90% 20%, rgba(217,123,160,0.2), transparent), radial-gradient(700px 350px at 50% 100%, rgba(217,164,65,0.15), transparent); pointer-events:none; }
+.hero::before{ content:''; position:absolute; inset:0; background: radial-gradient(800px 400px at 20% 10%, rgba(228,105,59,0.25), transparent), radial-gradient(600px 300px at 90% 20%, rgba(169,139,114,0.18), transparent), radial-gradient(700px 350px at 50% 100%, rgba(217,164,65,0.15), transparent); pointer-events:none; }
 .hero__title-accent{ background: var(--gradient); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
 .hero__tag{ background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; backdrop-filter: blur(8px); }
 .btn--amber{ background: var(--gradient); color:#170E0A; border:none; box-shadow: 0 8px 24px rgba(228,105,59,0.35); }

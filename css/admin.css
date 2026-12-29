@@ -21,7 +21,7 @@
 .gate__brand .logo__word { height: 20px; }
 .gate__card h2 { text-align: center; font-size: 1.5rem; }
 .gate__card > p { text-align: center; color: var(--fx-muted, #9aa2bd); margin: 0; }
-.gate__err { color: var(--fx-cat-3, #D97BA0) !important; background: rgba(228,105,59,.1); border: 1px solid rgba(228,105,59,.3); padding: 9px 12px; border-radius: 12px; font-size: .9rem; }
+.gate__err { color: var(--fx-danger-text, #FF8E78) !important; background: rgba(228,105,59,.1); border: 1px solid rgba(228,105,59,.3); padding: 9px 12px; border-radius: 12px; font-size: .9rem; }
 .gate__back { text-align: center; color: var(--fx-muted, #9aa2bd); font-size: .9rem; }
 .gate__back:hover { color: #fff; }
 .gate__steps { margin: 0; padding-inline-start: 22px; color: var(--fx-muted, #9aa2bd); line-height: 2; }
@@ -72,8 +72,8 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .admin-frame-item__meta strong { display: block; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admin-frame-item__meta small { display: block; direction: ltr; text-align: right; }
 .badge { display: inline-block; font-size: .68rem; padding: 1px 9px; border-radius: 999px; font-weight: 800; }
-.badge--public { background: rgba(46,229,157,.15); color: #2ee59d; }
-.badge--private { background: rgba(228,105,59,.15); color: var(--fx-cat-3, #D97BA0); }
+.badge--public { background: rgba(86,176,140,.16); color: var(--fx-cat-2, #56B08C); }
+.badge--private { background: rgba(185,180,170,.14); color: var(--fx-muted, #B9B4AA); }
 
 /* ---------- صورة واجهة الرئيسية ---------- */
 .hero-box { padding: 12px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--fx-line, rgba(255,255,255,.1)); display: flex; flex-direction: column; gap: 8px; }

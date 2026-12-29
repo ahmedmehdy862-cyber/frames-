@@ -978,10 +978,10 @@
     } finally { btn.disabled = false; }
   }
 
-  async function deleteFrame() {
+  async function deleteFrame(confirmed) {
     if (!current) return;
     if (isDraft) { if (confirm('تجاهل هذا الإطار الجديد؟')) { dirty = false; await loadFrames(); } return; }
-    if (!confirm('حذف الإطار "' + current.name + '" نهائياً مع صوره؟ لا يمكن التراجع.')) return;
+    if (!confirmed) return;
     const paths = [current.imagePath, ...(current.stickers || []).map(s => s.imagePath)];
     try { await Api.deleteFrame(current.id); } catch (err) { toast('تعذّر الحذف: ' + errText(err), 'error'); return; }
     Api.removeImages(paths).catch(() => { });
@@ -1001,6 +1001,42 @@
     isDraft = true; pending = null; dirty = true;
     $('emptyState').hidden = true; $('frameForm').hidden = false;
     fillForm(current); renderList(); drawPreview();
+  }
+
+  /* ======================================================
+     زر خطر من خطوتين
+     أول ضغطة بتسلّح الزرار (is-armed + نص "تأكيد")، والتانية بتنفّذ.
+     أي ضغطة بره، أو Escape، أو 6 ثواني سكوت بيلغوا التسلّح.
+     ====================================================== */
+  let armedAction = null;
+
+  function disarmArmed() {
+    if (!armedAction) return;
+    clearTimeout(armedAction.timer);
+    armedAction.btn.classList.remove('is-armed');
+    armedAction.btn.textContent = armedAction.label;
+    armedAction = null;
+  }
+
+  function armConfirm(btn, armedLabel, run) {
+    if (!btn) return;
+    if (armedAction && armedAction.btn === btn) { disarmArmed(); run(); return; }
+    disarmArmed();
+    const label = btn.textContent;
+    btn.classList.add('is-armed');
+    btn.textContent = armedLabel;
+    armedAction = { btn, label, timer: setTimeout(disarmArmed, 6000) };
+    const off = (ev) => {
+      if (ev.type === 'keydown' && ev.key !== 'Escape') return;
+      if (ev.type === 'click' && btn.contains(ev.target)) return;
+      disarmArmed();
+      document.removeEventListener('click', off, true);
+      document.removeEventListener('keydown', off, true);
+    };
+    setTimeout(() => {
+      document.addEventListener('click', off, true);
+      document.addEventListener('keydown', off, true);
+    }, 0);
   }
 
   /* ======================================================
@@ -1051,7 +1087,7 @@
         const pw = prompt('كلمة المرور الجديدة لـ ' + u.email + ' (10 أحرف على الأقل):');
         if (pw) accAction({ action: 'reset_password', id: u.id, password: pw }, 'تم تغيير كلمة المرور');
       });
-      mk('حذف', 'btn--danger', () => { if (confirm('حذف حساب ' + u.email + ' نهائياً؟')) accAction({ action: 'delete', id: u.id }, 'تم حذف الحساب'); }, mine);
+      mk('حذف', 'btn--danger', ev => armConfirm(ev.currentTarget, 'تأكيد الحذف', () => accAction({ action: 'delete', id: u.id }, 'تم حذف الحساب')), mine);
 
       tr.append(tdName, tdMail, tdRole, tdState, tdAct);
       body.appendChild(tr);
@@ -1235,7 +1271,12 @@
     $('btnNewFrame').addEventListener('click', newFrame);
     $('frameForm').addEventListener('submit', saveFrame);
     $('btnDuplicate').addEventListener('click', duplicateFrame);
-    $('btnDelete').addEventListener('click', deleteFrame);
+    $('btnDelete').addEventListener('click', ev => {
+      const btn = ev.currentTarget;
+      if (!current) return;
+      if (isDraft) { deleteFrame(); return; }
+      armConfirm(btn, 'تأكيد حذف الإطار', () => deleteFrame(true));
+    });
     $('btnPreviewEditor').addEventListener('click', () => { const f = collectForm(); if (f) window.open(frameLink(f), '_blank', 'noopener'); });
     $('fImageFile').addEventListener('change', onFrameImagePicked);
     $('btnFitCanvas').addEventListener('click', () => { if (pending) { $('fW').value = pending.w; $('fH').value = pending.h; markDirty(); updateImageInfo(); drawPreview(); updateLinks(); } });
