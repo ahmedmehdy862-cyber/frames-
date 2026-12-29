@@ -1669,6 +1669,13 @@
     $('btnSavePass').addEventListener('click', saveMyPassword);
     $('accountForm').addEventListener('submit', createAccount);
     if ($('btnCreateShare')) $('btnCreateShare').addEventListener('click', createShare);
+    if ($('btnImportLayers')) $('btnImportLayers').addEventListener('click', () => importLayersFrom($('layerFiles').files));
+    if ($('layerFiles')) $('layerFiles').addEventListener('change', e => { if (e.target.files && e.target.files.length) importLayersFrom(e.target.files); });
+    if ($('btnClearLayers')) $('btnClearLayers').addEventListener('click', () => {
+      if (!frameLayers.length) return;
+      if (!confirm('مسح كل طبقات الإطار؟ الصور المرفوعة بتفضل في الريبو لحد ما تحفظ.')) return;
+      frameLayers = []; renderLayersMap(); markDirty(); drawPreview();
+    });
     if ($('btnCopyShare')) $('btnCopyShare').addEventListener('click', () => copyText($('shareUrl').value));
     $('btnGenPass').addEventListener('click', () => { $('accPass').value = genPassword(); $('accPass').type = 'text'; });
     $('btnHeroOpen').addEventListener('click', openHero);
