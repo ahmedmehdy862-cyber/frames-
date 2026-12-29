@@ -668,7 +668,7 @@
       stickers.push({ id: row.dataset.sid, name: get('name') || row.dataset.sid, imagePath: row.dataset.path || '', image: row.dataset.url || '', x: +get('x') || 0, y: +get('y') || 0, w: +get('w') || 200, h: +get('h') || 200 });
     });
     const colors = $('fColors').value.split(',').map(s => s.trim()).filter(s => /^#[0-9a-fA-F]{3,8}$/.test(s));
-    const base = { text, stickers };
+    const base = { text: deriveTextFromLayers(text), stickers };
     return {
       id: $('fId').value.trim().replace(/\s+/g, '-').toLowerCase(),
       name: $('fName').value.trim(),
@@ -677,16 +677,35 @@
       image: pending ? pending.url : current.image || '',
       canvasWidth: +$('fW').value || 2500,
       canvasHeight: +$('fH').value || 2500,
-      photoArea: { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 },
+      photoArea: derivedPhotoArea(),
       textColors: colors.length ? colors : ['#FFFFFF'],
       text: base.text, stickers: base.stickers, locks,
       layers: frameLayers.length ? frameLayers : undefined,
-      layerOrder: frameLayers.length ? frameLayers.map(l => l.id) : undefined,
-      layerOrder: forLayers ? undefined : layerOrderFromDOM(),
+      layerOrder: frameLayers.length ? frameLayers.map(l => l.id) : (forLayers ? undefined : layerOrderFromDOM()),
       layerHidden: [...hiddenLayers],
       layerLocked: [...lockedLayers],
       sortOrder: current.sortOrder || 0
     };
+  }
+
+  /* إطار بطبقات: فتحة الصورة هي طبقة role=photo، ومكان النص هو مركز طبقة role=text.
+     الأرقام اليدوية تفضل للحالة القديمة (إطار من غير طبقات) عشان ما نغيّرش سلوكها. */
+  function derivedPhotoArea() {
+    const pl = frameLayers.find(l => l.role === 'photo');
+    if (pl) return { x: Math.round(pl.x), y: Math.round(pl.y), width: Math.round(pl.w), height: Math.round(pl.h) };
+    return { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 };
+  }
+
+  function deriveTextFromLayers(text) {
+    const tl = frameLayers.find(l => l.role === 'text');
+    if (!tl) return text;
+    const key = tl.textKey || 'name';
+    const t = text[key] || (text[key] = { color: '#FFFFFF', align: 'center', label: 'الاسم', placeholder: 'أدخل اسمك' });
+    t.x = Math.round(tl.x + tl.w / 2);
+    t.y = Math.round(tl.y + tl.h / 2);
+    t.fontSize = Math.max(12, Math.round(tl.h * 0.45));
+    t.align = 'center';
+    return text;
   }
 
   function markDirty() { dirty = true; }
@@ -1233,9 +1252,13 @@
     return await Api.uploadImage(blob, 'webp');
   }
 
+  let importingLayers = false;
   async function importLayersFrom(files) {
     const list = [...files];
     if (!list.length) return;
+    /* ملف واحد بيتحوّل لعدة طبقات، واختيار الملف تاني أثناء الاستيراد بيكرّر الطبقات كلها */
+    if (importingLayers) return;
+    importingLayers = true;
     if (frameLayers.length >= 12) { toast('الحد 12 طبقة. امسح طبقة الأول.', 'error'); return; }
     const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
     const btn = $('btnImportLayers'); btn.disabled = true;
@@ -1276,7 +1299,7 @@
         if (flat) { current.imagePath = flat; current.image = Api.imageUrl(flat); }
       } catch (e) { /* القائمة تقدر تستغنى عن الصورة المسطحة */ }
     } catch (e) { toast(errText(e), 'error', 8000); }
-    finally { btn.disabled = false; $('layerFiles').value = ''; }
+    finally { importingLayers = false; btn.disabled = false; $('layerFiles').value = ''; }
   }
 
   function renderLayersMap() {
