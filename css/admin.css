@@ -62,7 +62,7 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .admin-sidebar__head h3 span { color: var(--fx-muted, #9aa2bd); font-size: .8rem; font-weight: 700; }
 .admin-sidebar__filters { display: flex; gap: 6px; }
 .admin-body .filter-btn { flex: 1; padding: 7px; border-radius: 999px; font-size: .8rem; font-weight: 800; border: 1px solid var(--fx-line, rgba(255,255,255,.12)); color: var(--fx-muted, #9aa2bd); transition: all .2s; }
-.filter-btn.active { background: #fff; color: #0a0d1c; border-color: #fff; }
+.filter-btn.active { background: var(--fx-brand, #E4693B); color: var(--fx-on-brand, #170E0A); border-color: var(--fx-brand, #E4693B); }
 .admin-frames-list { display: flex; flex-direction: column; gap: 8px; }
 .admin-frame-item { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--fx-line, rgba(255,255,255,.1)); cursor: pointer; transition: all .2s; }
 .admin-frame-item:hover { background: rgba(255,255,255,.08); transform: translateX(-3px); }

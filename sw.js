@@ -136,7 +136,7 @@ async function handleNavigate(request) {
     const page = await caches.match(fallback);
     return page || new Response(
       '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>FRAMEO</title>' +
-      '<body style="background:#0a0d1c;color:#f5f6fb;font-family:sans-serif;text-align:center;padding:20vh 20px">' +
+      '<body style="background:#101114;color:#F4F0E8;font-family:sans-serif;text-align:center;padding:20vh 20px">' +
       '<h1>أنت غير متصل بالإنترنت</h1><p>افتح الموقع مرة واحدة وأنت متصل ليُخزَّن، ثم يعمل أوفلاين.</p></body></html>',
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );

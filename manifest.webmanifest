@@ -5,12 +5,16 @@
   "description": "صمّم صورتك التكريمية الاحترافية في ثوانٍ — كل المعالجة على جهازك.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./index.html?source=pwa",
+  "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0a0d1c",
-  "theme_color": "#0a0d1c",
-  "categories": ["photo", "graphics", "productivity"],
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "categories": [
+    "photo",
+    "graphics",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "assets/brand/icon-192.png",
@@ -36,7 +40,12 @@
       "name": "المحرر",
       "short_name": "محرر",
       "url": "./editor.html?source=pwa",
-      "icons": [{ "src": "assets/brand/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "assets/brand/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
