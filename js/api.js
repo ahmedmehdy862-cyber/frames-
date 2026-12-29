@@ -1,7 +1,7 @@
 /* ========================================
    FRAMEO — طبقة الاتصال بالخادم (Cloudflare Pages + D1)
    - الزوار: قراءة الفريمات العامة فقط + فتح فريم خاص بمفتاحه
-   - الإدارة: الهوية من Cloudflare Access، والدوال تتحقق منها على السيرفر
+   - الإدارة: جلسة داخلية (كوكي __Host) والدور بيتحقق منه على السيرفر
    - مفيش أي مفتاح ولا سر في المتصفح
    كل النداءات نسبية على نفس النطاق: /api/...
    ======================================== */
@@ -264,13 +264,35 @@ const Api = (() => {
     });
   }
 
-  /* ---------- الحسابات: تُدار من Cloudflare Access ---------- */
-  async function listProfiles() {
-    const data = await req('/api/admin/profiles');
-    return data.profiles || [];
+  /* ---------- الحسابات والأدوار ---------- */
+  async function listUsers() {
+    const data = await req('/api/admin/users');
+    return { users: data.users || [], roles: data.roles || [], me: data.me || '' };
   }
-  async function adminUsers() {
-    throw new Error('managed_by_access');
+  async function adminUsers(payload) {
+    return req('/api/admin/users', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  }
+  async function listCreatorRequests() {
+    const data = await req('/api/admin/creator-requests');
+    return { requests: data.requests || [], pending: data.pending || 0 };
+  }
+  async function decideCreatorRequest(payload) {
+    return req('/api/admin/creator-requests', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  }
+  async function changePassword(current, next) {
+    return req('/api/auth/password', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ current, next })
+    });
   }
 
   return {
@@ -280,6 +302,6 @@ const Api = (() => {
     listAll, insertFrame, updateFrame, deleteFrame,
     uploadImage, copyImage, removeImages, capabilities,
     getHero, saveHero,
-    listProfiles, adminUsers
+    listUsers, adminUsers, listCreatorRequests, decideCreatorRequest, changePassword
   };
 })();

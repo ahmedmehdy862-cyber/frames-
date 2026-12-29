@@ -1,6 +1,7 @@
-/* POST /api/admin/hero — set the homepage hero image. */
+/* GET  /api/admin/hero — the current hero image, so the panel can show it.
+   POST /api/admin/hero — set the homepage hero image. */
 import { json, fail, readJson } from '../../_lib/http.js';
-import { run, now } from '../../_lib/db.js';
+import { first, run, now } from '../../_lib/db.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return fail('db_not_configured', 500);
@@ -13,4 +14,12 @@ export async function onRequestPost({ request, env }) {
     ['hero', JSON.stringify({ image, alt }), now()]
   );
   return json({ ok: true, image, alt });
+}
+
+export async function onRequestGet({ env }) {
+  if (!env.DB) return fail('db_not_configured', 500);
+  const row = await first(env, "select value from site_settings where key = 'hero'");
+  let value = {};
+  try { value = row && row.value ? JSON.parse(row.value) : {}; } catch (e) { value = {}; }
+  return json({ image: String((value && value.image) || ''), alt: String((value && value.alt) || '') });
 }

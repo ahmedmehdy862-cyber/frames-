@@ -34,6 +34,8 @@
   let idleTimer = null;
   let hero = { image: '' };     // صورة واجهة الصفحة الرئيسية
 
+  const ROLE_LABEL = { viewer: 'مشاهد', creator: 'منشئ', admin: 'مدير' };
+
   const ERRORS = {
     weak_password: 'كلمة المرور يجب ألا تقل عن 10 أحرف.',
     invalid_email: 'البريد الإلكتروني غير صالح.',
@@ -105,8 +107,8 @@
   async function enterApp() {
     show('loginScreen', false); show('app');
     $('meName').textContent = me.display_name || me.email;
-    $('meRole').textContent = me.role === 'owner' ? 'مالك' : 'مدير';
-    show('tabAccountsBtn', me.role === 'owner');
+    $('meRole').textContent = ROLE_LABEL[me.role] || me.role;
+    show('tabAccountsBtn', me.role === 'admin');
     resetIdle();
     ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
     await loadFrames();
@@ -815,6 +817,36 @@
     root.setAttribute('width', String(w)); root.setAttribute('height', String(h));
     return { text: new XMLSerializer().serializeToString(root), w: Math.round(w), h: Math.round(h) };
   }
+  /* كل صورة بتروح للريبو بتتضغط قبل الرفع: أكبر ضلع 2500 (أكبر إطار عندنا 2500)
+     وإعادة ترميز webp. الصورة اللي مابتكسبش حاجة بتفضل زي ما هي. */
+  const MAX_EDGE = 2500;
+  const WEBP_QUALITY = 0.9;
+
+  async function shrinkToWebp(blob, maxEdge = MAX_EDGE, quality = WEBP_QUALITY) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = () => rej(new Error('تعذّر قراءة الصورة.'));
+        i.src = url;
+      });
+      const w0 = im.naturalWidth, h0 = im.naturalHeight;
+      if (!w0 || !h0) return { blob, w: w0, h: h0, ext: null };
+      const k = Math.min(1, maxEdge / Math.max(w0, h0));
+      const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im, 0, 0, w, h);
+      const out = await new Promise(res => canvas.toBlob(res, 'image/webp', quality));
+      if (!out) return { blob, w: w0, h: h0, ext: null };
+      if (k === 1 && out.size >= blob.size) return { blob, w: w0, h: h0, ext: null };
+      return { blob: out, w, h, ext: 'webp' };
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   async function prepareImage(file) {
     const name = (file.name || '').toLowerCase();
     let ext = name.includes('.') ? name.split('.').pop() : '';
@@ -823,7 +855,10 @@
     if (['psd', 'psb', 'tiff'].includes(ext)) {
       const imp = window.Importers || (typeof Importers !== 'undefined' ? Importers : null);
       if (!imp || typeof imp.importFile !== 'function') throw new Error('وحدة استيراد PSD/TIFF لم تُحمَّل بعد. أعد تحميل الصفحة ثم جرّب مرة أخرى.');
-      return imp.importFile(file);   // يرجع PNG جاهز، أو null لو أُلغي
+      const imported = await imp.importFile(file);   // يرجع PNG جاهز، أو null لو أُلغي
+      if (!imported) return imported;
+      const shrunk = await shrinkToWebp(imported.blob);
+      return { ...imported, blob: shrunk.blob, ext: shrunk.ext || imported.ext, w: shrunk.w || imported.w, h: shrunk.h || imported.h, size: shrunk.blob.size };
     }
     if (!['png', 'svg', 'webp', 'jpg'].includes(ext)) throw new Error('الصيغة غير مدعومة — ارفع PNG أو SVG أو WEBP أو JPG أو PSD/PSB أو TIFF.');
     if (file.size > MAX_IMG) throw new Error('حجم الصورة أكبر من 45MB. صغّرها أو صدّرها بدقة أقل ثم أعد المحاولة.');
@@ -837,7 +872,8 @@
     const url = URL.createObjectURL(file);
     try {
       const dims = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => rej(new Error('تعذّر قراءة الصورة.')); im.src = url; });
-      return { blob: file, ext, w: dims.w, h: dims.h, size: file.size };
+      const shrunk = await shrinkToWebp(file);
+      return { blob: shrunk.blob, ext: shrunk.ext || ext, w: shrunk.w || dims.w, h: shrunk.h || dims.h, size: shrunk.blob.size, originalSize: file.size };
     } finally { URL.revokeObjectURL(url); }
   }
 
@@ -966,57 +1002,130 @@
   }
 
   /* ======================================================
-     الحسابات (owner)
+     الحسابات والأدوار
      ====================================================== */
   async function loadAccounts() {
     const body = $('accountsBody'); body.textContent = '';
-    let list = [];
-    try { list = await Api.listProfiles(); } catch (e) { toast(errText(e), 'error'); return; }
-    list.forEach(p => {
+    let data;
+    try { data = await Api.listUsers(); } catch (e) { toast(errText(e), 'error'); return; }
+    if (!data.users.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td'); td.colSpan = 5; td.textContent = 'لا يوجد حسابات بعد.';
+      tr.appendChild(td); body.appendChild(tr);
+    }
+    data.users.forEach(u => {
+      const mine = u.id === data.me;
       const tr = document.createElement('tr');
       const td = t => { const c = document.createElement('td'); if (t != null) c.textContent = t; return c; };
-      const mine = p.id === me.id;
-      const tdName = td(p.display_name || '—');
-      const tdMail = td(p.email); tdMail.dir = 'ltr'; tdMail.style.textAlign = 'right';
-      const tdRole = td(p.role === 'owner' ? 'مالك' : 'مدير');
-      const tdState = document.createElement('td');
-      const b = document.createElement('span'); b.className = 'badge ' + (p.active ? 'badge--public' : 'badge--private'); b.textContent = p.active ? 'نشِط' : 'معطّل'; tdState.appendChild(b);
-      const tdAct = document.createElement('td'); tdAct.className = 'acc-actions';
-      const mk = (txt, cls, fn, disabled) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn--sm ' + cls; x.textContent = txt; x.disabled = !!disabled; x.addEventListener('click', fn); tdAct.appendChild(x); };
-      mk(p.active ? 'تعطيل' : 'تفعيل', 'btn--ghost', () => accAction({ action: 'set_active', id: p.id, active: !p.active }, p.active ? 'تم التعطيل' : 'تم التفعيل'), mine);
-      mk('كلمة مرور', 'btn--ghost', () => {
-        const pw = prompt('كلمة المرور الجديدة لـ ' + p.email + ' (10 أحرف على الأقل):');
-        if (pw) accAction({ action: 'reset_password', id: p.id, password: pw }, 'تم تغيير كلمة المرور');
+
+      const tdName = td(u.display_name || '—');
+      const tdMail = td(u.email); tdMail.dir = 'ltr'; tdMail.style.textAlign = 'right';
+
+      const tdRole = document.createElement('td');
+      const sel = document.createElement('select');
+      sel.className = 'input input--sm';
+      (data.roles || ['viewer', 'creator', 'admin']).forEach(r => {
+        const o = document.createElement('option'); o.value = r; o.textContent = ROLE_LABEL[r] || r;
+        if (r === u.role) o.selected = true; sel.appendChild(o);
       });
-      mk(p.role === 'owner' ? 'خفض لمدير' : 'ترقية لمالك', 'btn--ghost', () => {
-        if (confirm(p.role === 'owner' ? 'خفض هذا الحساب إلى مدير؟' : 'منح هذا الحساب صلاحيات المالك الكاملة (بما فيها إدارة الحسابات)؟'))
-          accAction({ action: 'set_role', id: p.id, role: p.role === 'owner' ? 'admin' : 'owner' }, 'تم تغيير الدور');
-      }, mine);
-      mk('حذف', 'btn--danger', () => { if (confirm('حذف حساب ' + p.email + ' نهائياً؟')) accAction({ action: 'delete', id: p.id }, 'تم حذف الحساب'); }, mine);
-      tr.append(tdName, tdMail, tdRole, tdState, tdAct); body.appendChild(tr);
+      sel.disabled = mine;
+      sel.addEventListener('change', () => accAction({ action: 'set_role', id: u.id, role: sel.value }, 'تم تغيير الدور'));
+      tdRole.appendChild(sel);
+
+      const tdState = document.createElement('td');
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (u.active ? 'badge--public' : 'badge--private');
+      badge.textContent = u.active ? 'نشِط' : 'معطّل';
+      tdState.appendChild(badge);
+
+      const tdAct = document.createElement('td'); tdAct.className = 'acc-actions';
+      const mk = (txt, cls, fn, disabled) => {
+        const x = document.createElement('button');
+        x.type = 'button'; x.className = 'btn btn--sm ' + cls; x.textContent = txt; x.disabled = !!disabled;
+        x.addEventListener('click', fn); tdAct.appendChild(x); return x;
+      };
+      mk(u.active ? 'تعطيل' : 'تفعيل', 'btn--ghost', () => accAction({ action: 'set_active', id: u.id, active: !u.active }, u.active ? 'تم التعطيل' : 'تم التفعيل'), mine);
+      mk('كلمة مرور', 'btn--ghost', () => {
+        const pw = prompt('كلمة المرور الجديدة لـ ' + u.email + ' (10 أحرف على الأقل):');
+        if (pw) accAction({ action: 'reset_password', id: u.id, password: pw }, 'تم تغيير كلمة المرور');
+      });
+      mk('حذف', 'btn--danger', () => { if (confirm('حذف حساب ' + u.email + ' نهائياً؟')) accAction({ action: 'delete', id: u.id }, 'تم حذف الحساب'); }, mine);
+
+      tr.append(tdName, tdMail, tdRole, tdState, tdAct);
+      body.appendChild(tr);
+    });
+    await loadRequests();
+  }
+
+  async function accAction(payload, okMsg) {
+    try { await Api.adminUsers(payload); toast(okMsg, 'success'); }
+    catch (e) { toast(errText(e), 'error'); }
+    await loadAccounts();
+  }
+
+  async function loadRequests() {
+    const body = $('requestsBody');
+    if (!body) return;
+    body.textContent = '';
+    let data;
+    try { data = await Api.listCreatorRequests(); } catch (e) { return; }
+    const badge = $('requestsCount');
+    if (badge) { badge.textContent = data.pending ? String(data.pending) : ''; badge.hidden = !data.pending; }
+    if (!data.requests.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td'); td.colSpan = 5; td.textContent = 'مفيش طلبات دلوقتي.';
+      tr.appendChild(td); body.appendChild(tr); return;
+    }
+    data.requests.forEach(r => {
+      const tr = document.createElement('tr');
+      const td = t => { const c = document.createElement('td'); if (t != null) c.textContent = t; return c; };
+      const tdMail = td(r.email); tdMail.dir = 'ltr'; tdMail.style.textAlign = 'right';
+      const state = { pending: 'قيد الانتظار', approved: 'مقبول', rejected: 'مرفوض' }[r.status] || r.status;
+      const tdAct = document.createElement('td'); tdAct.className = 'acc-actions';
+      if (r.status === 'pending') {
+        const ok = document.createElement('button');
+        ok.type = 'button'; ok.className = 'btn btn--sm btn--amber'; ok.textContent = 'قبول';
+        ok.addEventListener('click', () => decideRequest(r.id, 'approve'));
+        const no = document.createElement('button');
+        no.type = 'button'; no.className = 'btn btn--sm btn--ghost'; no.textContent = 'رفض';
+        no.addEventListener('click', () => decideRequest(r.id, 'reject'));
+        tdAct.append(ok, no);
+      }
+      tr.append(td(r.display_name || '—'), tdMail, td(r.note || '—'), td(state), tdAct);
+      body.appendChild(tr);
     });
   }
-  async function accAction(payload, okMsg) {
-    try { await Api.adminUsers(payload); toast(okMsg, 'success'); await loadAccounts(); }
-    catch (e) { toast(errText(e), 'error'); }
+
+  async function decideRequest(id, action) {
+    try {
+      await Api.decideCreatorRequest({ id, action });
+      toast(action === 'approve' ? 'تم قبول الطلب وترقية الحساب لمنشئ' : 'تم رفض الطلب', 'success');
+    } catch (e) { toast(errText(e), 'error'); }
+    await loadAccounts();
   }
-  function genPassword() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
-    const b = new Uint32Array(16); crypto.getRandomValues(b);
-    return [...b].map(n => chars[n % chars.length]).join('');
-  }
+
   async function createAccount(e) {
     e.preventDefault();
     const btn = $('btnCreateAcc'); btn.disabled = true;
     try {
       await Api.adminUsers({
-        action: 'create', email: $('accEmail').value.trim(), display_name: $('accName').value.trim(),
-        password: $('accPass').value, role: $('accRole').value
+        action: 'create',
+        email: $('accEmail').value.trim(),
+        display_name: $('accName').value.trim(),
+        password: $('accPass').value,
+        role: $('accRole').value
       });
       toast('تم إنشاء الحساب. سلّم كلمة المرور لصاحبه بطريقة آمنة.', 'success', 6000);
-      $('accountForm').reset(); await loadAccounts();
+      $('accountForm').reset();
+      await loadAccounts();
     } catch (err) { toast(errText(err), 'error'); }
     finally { btn.disabled = false; }
+  }
+
+  function genPassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+    const b = new Uint32Array(16); crypto.getRandomValues(b);
+    return [...b].map(n => chars[n % chars.length]).join('');
   }
 
   /* ======================================================
@@ -1102,8 +1211,17 @@
      كلمة مروري
      ====================================================== */
   async function saveMyPassword() {
-    /* كلمة المرور بقت عند Cloudflare Access — مفيش كلمة سر في الموقع */
-    toast(ERRORS.managed_by_access, 'info', 7000);
+    const current = ($('setPass0') && $('setPass0').value) || '';
+    const a = ($('setPass') && $('setPass').value) || '';
+    const b = ($('setPass2') && $('setPass2').value) || '';
+    if (a.length < 10) return toast(ERRORS.weak_password, 'error');
+    if (a !== b) return toast('كلمتا المرور غير متطابقتين.', 'error');
+    try {
+      await Api.changePassword(current, a);
+      toast('تم تغيير كلمة المرور. الجلسات الأخرى اتقفلت.', 'success');
+      show('settingsModal', false);
+      ['setPass0', 'setPass', 'setPass2'].forEach(id => { if ($(id)) $(id).value = ''; });
+    } catch (e) { toast(errText(e), 'error'); }
   }
 
   /* ======================================================

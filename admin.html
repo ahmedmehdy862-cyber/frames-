@@ -263,9 +263,18 @@
           </table>
         </div>
       </div>
+      <div class="admin-card">
+        <h3 class="admin-card__title">طلبات الترقية لمنشئ <span id="requestsCount" class="badge badge--private" hidden></span></h3>
+        <div class="table-wrap">
+          <table class="acc-table">
+            <thead><tr><th>الاسم</th><th>البريد</th><th>ملاحظة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="requestsBody"></tbody>
+          </table>
+        </div>
+      </div>
       <form id="accountForm" class="admin-card" autocomplete="off">
         <h3 class="admin-card__title">إنشاء حساب جديد</h3>
-        <p class="admin-hint">المديرون يستطيعون رفع وتعديل الإطارات فقط. المالك وحده يدير الحسابات.</p>
+        <p class="admin-hint">المشاهد بيشوف بس، المنشئ بيرفع ويعدّل إطارات، والمدير بيدير الحسابات والطلبات. كلمة المرور بتتسلّم لصاحبها بطريقة آمنة — مفيش إيميل بيتحط لوحده.</p>
         <div class="admin-grid2">
           <label>الاسم<input id="accName" class="input" maxlength="80" placeholder="اسم الشخص"></label>
           <label>البريد الإلكتروني<input id="accEmail" type="email" class="input" dir="ltr" required></label>
@@ -275,7 +284,7 @@
             <div class="row-gap"><input id="accPass" type="password" class="input" dir="ltr" minlength="10" required autocomplete="new-password"><button type="button" id="btnGenPass" class="btn btn--ghost btn--sm">توليد</button></div>
           </label>
           <label>الدور
-            <select id="accRole" class="input"><option value="admin">مدير (يرفع ويعدّل الإطارات)</option><option value="owner">مالك (+ إدارة الحسابات)</option></select>
+            <select id="accRole" class="input"><option value="viewer">مشاهد (يشوف الإطارات العامة بس)</option><option value="creator">منشئ (يرفع ويعدّل إطارات)</option><option value="admin">مدير (+ إدارة الحسابات والطلبات)</option></select>
           </label>
         </div>
         <button id="btnCreateAcc" type="submit" class="btn btn--amber">إنشاء الحساب</button>
@@ -287,6 +296,7 @@
   <div id="settingsModal" class="modal" hidden>
     <div class="modal__card">
       <h3>تغيير كلمة مرور حسابي</h3>
+      <label>كلمة المرور الحالية<input type="password" id="setPass0" class="input" dir="ltr" autocomplete="current-password"></label>
       <label>كلمة المرور الجديدة<input type="password" id="setPass" class="input" dir="ltr" autocomplete="new-password"></label>
       <label>تأكيد كلمة المرور<input type="password" id="setPass2" class="input" dir="ltr" autocomplete="new-password"></label>
       <div class="row-gap">
