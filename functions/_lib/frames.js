@@ -38,9 +38,16 @@ export const toAdmin = (r, env) => ({
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /* Mirrors the constraints the old Postgres schema enforced. */
+/* iOS Safari refuses a canvas over 16,777,216 pixels (16.7MP), so we refuse it
+   before it can ever be rendered there. */
+export const MAX_CANVAS_PIXELS = 16777216;
+
 export function validateFrame(f) {
   if (!f || typeof f !== 'object') return 'invalid_frame';
   if (!ID_RE.test(String(f.id || ''))) return 'invalid_id';
+  const w = Number(f.canvasWidth), h = Number(f.canvasHeight);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w < 200 || h < 200) return 'invalid_canvas';
+  if (w * h > MAX_CANVAS_PIXELS) return 'canvas_too_large';
   const name = String(f.name || '').trim();
   if (!name || name.length > 120) return 'invalid_name';
   if (f.visibility !== 'public' && f.visibility !== 'private') return 'invalid_visibility';

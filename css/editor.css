@@ -722,3 +722,16 @@
 .editor-body .btn { min-height: 44px; }
 .editor-body .step-pill { min-height: 44px; }
 .editor-body a.logo { min-height: 44px; display: inline-flex; align-items: center; }
+
+/* ---------- حجم ورقم ---------- */
+.form-number { width: 74px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--fx-line, #2E2F37); background: var(--fx-surface, #191A1F); color: var(--fx-text, #F4F0E8); font: inherit; }
+.form-number:disabled { opacity: .5; }
+
+/* ---------- عجلة الألوان والهيكس ---------- */
+.color-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.color-wheel { width: 44px; height: 44px; padding: 0; border: 1px solid var(--fx-line, #2E2F37); border-radius: 12px; background: none; cursor: pointer; }
+.color-wheel:disabled { opacity: .5; cursor: not-allowed; }
+.form-input--hex { width: 110px; text-align: center; letter-spacing: .04em; }
+.color-row--recent { margin-top: 8px; min-height: 22px; }
+.color-dot--sm { width: 22px; height: 22px; }
+.color-dot:disabled { opacity: .45; cursor: not-allowed; }

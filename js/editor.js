@@ -212,7 +212,22 @@ const Editor = (() => {
     });
   }
 
+  /* iOS Safari refuses a canvas over 16,777,216 pixels, so the ceiling is the
+     same everywhere: the server rejects it, and the editor refuses to draw it. */
+  const MAX_CANVAS_PIXELS = 16777216;
+
+  function canvasTooLarge(w, h) {
+    const area = Number(w || 0) * Number(h || 0);
+    return area > MAX_CANVAS_PIXELS ? { w: Math.round(w), h: Math.round(h), mp: +(area / 1e6).toFixed(1) } : null;
+  }
+
   function loadFrame(frame) {
+    const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
+    if (tooBig) {
+      App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
+        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
+      return;
+    }
     const src = frame.image;
     fabric.Image.fromURL(src, (img, isError) => {
       if (isError || !img || !img.width) {
@@ -326,7 +341,8 @@ const Editor = (() => {
       fieldState[key] = {
         text: initialText,
         fontSize: cfg.fontSize || 42,
-        color: cfg.color || '#FFFFFF'
+        color: cfg.color || '#FFFFFF',
+        fontFamily: cfg.fontFamily || 'Cairo'
       };
     }
     return fieldState[key];
@@ -350,14 +366,18 @@ const Editor = (() => {
         left: cfg.x,
         top: cfg.y,
         fontSize: st.fontSize,
-        fontFamily: 'Cairo, Tajawal, sans-serif',
+        fontFamily: st.fontFamily || 'Cairo',
         fontWeight: cfg.fontWeight || 'normal',
         fill: st.color,
         textAlign: cfg.align || 'center',
         originX: 'center', originY: 'center',
-        selectable: !isLayerLocked(key), evented: !isLayerLocked(key),
+        selectable: !isLayerLocked(key) && !lockFor(frame, key).position,
+        evented: !isLayerLocked(key) && !lockFor(frame, key).position,
+        lockMovementX: lockFor(frame, key).position,
+        lockMovementY: lockFor(frame, key).position,
         visible: !isLayerHidden(key),
-        hasControls: !isLayerLocked(key), hasBorders: true,
+        hasControls: !isLayerLocked(key) && !lockFor(frame, key).position,
+        hasBorders: true,
         borderColor: '#FBAE42',
         cornerColor: '#014976',
         cornerSize: 10,
@@ -377,6 +397,49 @@ const Editor = (() => {
   }
 
   /* ===== DYNAMIC FORM ===== */
+  const FONT_FAMILIES = [
+    { value: 'Cairo', label: 'القاهرة' },
+    { value: 'Tajawal', label: 'تجوال' },
+    { value: 'Almarai', label: 'المراعي' },
+    { value: 'Amiri', label: 'أميري (نسخ)' },
+    { value: 'Reem Kufi', label: 'ريم كوفي' },
+    { value: 'Poppins', label: 'Poppins' }
+  ];
+
+  /* الخط بيتحمّل وقت ما يختاره المستخدم بس، وقبل الرسم على الكانفس */
+  async function ensureFont(family, weight, size) {
+    if (!family || !document.fonts || !document.fonts.load) return;
+    const w = weight === 'bold' ? '700' : '400';
+    try { await document.fonts.load(w + ' ' + (size || 42) + 'px "' + family + '"'); }
+    catch (e) { /* الخط مش موجود: بنكمل بخط النظام */ }
+  }
+
+  const RECENT_KEY = 'frameo.recentColors';
+  function recentColors() {
+    try {
+      const raw = localStorage.getItem(RECENT_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.slice(0, 8) : [];
+    } catch (e) { return []; }
+  }
+  function rememberColor(hex) {
+    const value = String(hex || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(value)) return;
+    const list = [value, ...recentColors().filter(c => c !== value)].slice(0, 8);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function lockFor(frame, key) {
+    const locks = (frame && frame.locks) || {};
+    const l = locks[key] || {};
+    return { size: !!l.size, font: !!l.font, color: !!l.color, position: !!l.position };
+  }
+
+  function applyText(key, props) {
+    const t = textObjects[key];
+    if (t) { t.set(props); canvas.renderAll(); }
+  }
+
   function buildForm(frame) {
     if (!el.textForm) return;
     el.textForm.innerHTML = '';
@@ -387,10 +450,12 @@ const Editor = (() => {
       const st = ensureState(key, cfg);
       const fixed = typeof cfg.value === 'string';
       const label = cfg.label || key;
+      const lock = lockFor(frame, key);
+      const inputId = 'txt-' + key;
+
+      /* --- النص --- */
       const group = document.createElement('div');
       group.className = 'form-group';
-
-      // --- Fixed text: show read-only preview, no input ---
       if (fixed) {
         const lab = document.createElement('label');
         lab.className = 'form-label';
@@ -398,129 +463,188 @@ const Editor = (() => {
         const box = document.createElement('div');
         box.className = 'form-static';
         box.textContent = cfg.value;
-        group.appendChild(lab);
-        group.appendChild(box);
-        el.textForm.appendChild(group);
-        return; // no further controls for fixed fields
-      }
-
-      // --- Label ---
-      const lab = document.createElement('label');
-      lab.className = 'form-label';
-      lab.textContent = label;
-      group.appendChild(lab);
-
-      // --- Control: select (options) or text input ---
-      const inputId = 'input-' + key;
-      if (Array.isArray(cfg.options) && cfg.options.length) {
-        const sel = document.createElement('select');
-        sel.className = 'form-input form-select';
-        sel.id = inputId;
-        cfg.options.forEach(opt => {
-          const o = document.createElement('option');
-          o.value = opt; o.textContent = opt;
-          sel.appendChild(o);
-        });
-        sel.value = st.text;
-        sel.addEventListener('change', () => { st.text = sel.value; updateText(key, sel.value); });
-        group.appendChild(sel);
+        group.appendChild(lab); group.appendChild(box);
       } else {
-        const inp = document.createElement('input');
-        inp.className = 'form-input';
-        inp.type = 'text';
-        inp.id = inputId;
-        inp.placeholder = cfg.placeholder || ('أدخل ' + label);
-        inp.maxLength = cfg.maxLength || 40;
-        inp.value = st.text;
-        inp.addEventListener('input', () => { st.text = inp.value; updateText(key, inp.value); });
-        group.appendChild(inp);
+        const lab = document.createElement('label');
+        lab.className = 'form-label';
+        lab.setAttribute('for', inputId);
+        lab.textContent = label;
+        group.appendChild(lab);
+        if (Array.isArray(cfg.options) && cfg.options.length) {
+          const sel = document.createElement('select');
+          sel.className = 'form-input'; sel.id = inputId;
+          cfg.options.forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt; o.textContent = opt;
+            if (opt === st.text) o.selected = true;
+            sel.appendChild(o);
+          });
+          sel.addEventListener('change', () => { st.text = sel.value; updateText(key, sel.value); });
+          group.appendChild(sel);
+        } else {
+          const inp = document.createElement('input');
+          inp.className = 'form-input';
+          inp.type = 'text'; inp.id = inputId;
+          inp.placeholder = cfg.placeholder || ('أدخل ' + label);
+          inp.maxLength = cfg.maxLength || 40;
+          inp.value = st.text;
+          inp.addEventListener('input', () => { st.text = inp.value; updateText(key, inp.value); });
+          group.appendChild(inp);
+        }
       }
       el.textForm.appendChild(group);
 
-      // --- Font size slider ---
-      const sGroup = document.createElement('div');
-      sGroup.className = 'form-group';
-      const sLab = document.createElement('label');
-      sLab.className = 'form-label';
-      sLab.setAttribute('for', inputId + '-size');
-      sLab.textContent = 'حجم خط ' + label;
-      const sRow = document.createElement('div');
-      sRow.className = 'range-row';
+      /* --- الحجم --- */
+      const sizeGroup = document.createElement('div');
+      sizeGroup.className = 'form-group';
+      const sizeLab = document.createElement('label');
+      sizeLab.className = 'form-label';
+      sizeLab.setAttribute('for', inputId + '-size');
+      sizeLab.textContent = 'حجم خط ' + label + (lock.size ? ' (مقفول)' : '');
+      const sizeRow = document.createElement('div');
+      sizeRow.className = 'range-row';
       const range = document.createElement('input');
       range.type = 'range'; range.className = 'form-range';
       range.id = inputId + '-size';
-      range.min = 12; range.max = 90; range.value = st.fontSize;
-      const sVal = document.createElement('span');
-      sVal.className = 'range-val';
-      sVal.textContent = st.fontSize + 'px';
-      range.addEventListener('input', () => {
-        const v = +range.value;
-        st.fontSize = v;
-        sVal.textContent = v + 'px';
-        if (textObjects[key]) { textObjects[key].set('fontSize', v); canvas.renderAll(); }
-      });
-      sRow.appendChild(range);
-      sRow.appendChild(sVal);
-      sGroup.appendChild(sLab);
-      sGroup.appendChild(sRow);
-      el.textForm.appendChild(sGroup);
+      range.min = 12; range.max = 160; range.value = st.fontSize;
+      range.disabled = lock.size;
+      const num = document.createElement('input');
+      num.type = 'number'; num.className = 'form-number';
+      num.min = 12; num.max = 160; num.value = st.fontSize;
+      num.disabled = lock.size;
+      num.setAttribute('aria-label', 'حجم خط ' + label + ' بالبكسل');
+      const setSize = v => {
+        const n = Math.max(12, Math.min(160, Math.round(v || 0)));
+        st.fontSize = n; range.value = n; num.value = n;
+        applyText(key, { fontSize: n });
+      };
+      range.addEventListener('input', () => setSize(+range.value));
+      num.addEventListener('change', () => setSize(+num.value));
+      sizeRow.appendChild(range); sizeRow.appendChild(num);
+      sizeGroup.appendChild(sizeLab); sizeGroup.appendChild(sizeRow);
+      el.textForm.appendChild(sizeGroup);
 
-      // --- Divider between fields ---
+      /* --- الخط --- */
+      const fontGroup = document.createElement('div');
+      fontGroup.className = 'form-group';
+      const fontLab = document.createElement('label');
+      fontLab.className = 'form-label';
+      fontLab.setAttribute('for', inputId + '-font');
+      fontLab.textContent = 'خط ' + label + (lock.font ? ' (مقفول)' : '');
+      const fontSel = document.createElement('select');
+      fontSel.className = 'form-input'; fontSel.id = inputId + '-font';
+      fontSel.disabled = lock.font;
+      FONT_FAMILIES.forEach(f => {
+        const o = document.createElement('option');
+        o.value = f.value; o.textContent = f.label;
+        o.style.fontFamily = f.value;
+        if (f.value === st.fontFamily) o.selected = true;
+        fontSel.appendChild(o);
+      });
+      fontSel.addEventListener('change', async () => {
+        st.fontFamily = fontSel.value;
+        await ensureFont(st.fontFamily, cfg.fontWeight, st.fontSize);
+        applyText(key, { fontFamily: st.fontFamily });
+      });
+      fontGroup.appendChild(fontLab); fontGroup.appendChild(fontSel);
+      el.textForm.appendChild(fontGroup);
+
+      /* --- اللون: بالِت + عجلة + هيكس + ألوان أخيرة --- */
+      const colorGroup = document.createElement('div');
+      colorGroup.className = 'form-group';
+      const colorLab = document.createElement('label');
+      colorLab.className = 'form-label';
+      colorLab.textContent = 'لون ' + label + (lock.color ? ' (مقفول)' : '');
+
+      const palette = document.createElement('div');
+      palette.className = 'color-row';
+      palette.setAttribute('role', 'group');
+      palette.setAttribute('aria-label', 'لون ' + label);
+
+      const wheel = document.createElement('input');
+      wheel.type = 'color'; wheel.className = 'color-wheel';
+      wheel.value = /^#[0-9A-Fa-f]{6}$/.test(st.color) ? st.color : '#FFFFFF';
+      wheel.disabled = lock.color;
+      wheel.setAttribute('aria-label', 'عجلة ألوان ' + label);
+
+      const hexInput = document.createElement('input');
+      hexInput.type = 'text'; hexInput.className = 'form-input form-input--hex';
+      hexInput.dir = 'ltr'; hexInput.maxLength = 7; hexInput.value = String(st.color).toUpperCase();
+      hexInput.disabled = lock.color;
+      hexInput.setAttribute('aria-label', 'كود اللون ' + label);
+
+      const recents = document.createElement('div');
+      recents.className = 'color-row color-row--recent';
+
+      function renderRecents() {
+        recents.innerHTML = '';
+        const list = recentColors();
+        if (!list.length) return;
+        list.forEach(c => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'color-dot color-dot--sm';
+          b.style.background = c; b.title = c;
+          b.setAttribute('aria-label', 'لون استخدمته قبل كده: ' + c);
+          b.disabled = lock.color;
+          b.addEventListener('click', () => paint(c));
+          recents.appendChild(b);
+        });
+      }
+
+      const paint = hex => {
+        st.color = hex;
+        applyText(key, { fill: hex });
+        palette.querySelectorAll('.color-dot').forEach(d => {
+          const on = String(d.dataset.color).toUpperCase() === String(hex).toUpperCase();
+          d.classList.toggle('active', on);
+          d.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        hexInput.value = hex.toUpperCase();
+        wheel.value = hex;
+        rememberColor(hex);
+        renderRecents();
+      };
+
+      (frame.textColors || ['#FFFFFF']).forEach(color => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'color-dot' + (String(color).toUpperCase() === String(st.color).toUpperCase() ? ' active' : '');
+        dot.dataset.color = color;
+        dot.style.background = color;
+        if (String(color).toUpperCase() === '#FFFFFF') dot.style.border = '2px solid #ccc';
+        dot.setAttribute('aria-label', 'لون ' + label + ': ' + color);
+        dot.setAttribute('aria-pressed', String(color).toUpperCase() === String(st.color).toUpperCase() ? 'true' : 'false');
+        dot.disabled = lock.color;
+        dot.addEventListener('click', () => paint(color));
+        palette.appendChild(dot);
+      });
+
+      const pickRow = document.createElement('div');
+      pickRow.className = 'color-pick';
+      wheel.addEventListener('input', () => paint(wheel.value.toUpperCase()));
+      hexInput.addEventListener('change', () => {
+        let v = hexInput.value.trim();
+        if (!v.startsWith('#')) v = '#' + v;
+        if (!/^#[0-9A-Fa-f]{6}$/.test(v)) {
+          App.showToast('كود اللون لازم يكون زي #E4693B', 'error', 4000);
+          hexInput.value = st.color.toUpperCase();
+          return;
+        }
+        paint(v.toUpperCase());
+      });
+      pickRow.appendChild(wheel); pickRow.appendChild(hexInput);
+      renderRecents();
+
+      colorGroup.appendChild(colorLab);
+      colorGroup.appendChild(palette);
+      colorGroup.appendChild(pickRow);
+      colorGroup.appendChild(recents);
+      el.textForm.appendChild(colorGroup);
+
       const div = document.createElement('div');
       div.className = 'form-divider';
       el.textForm.appendChild(div);
     });
-
-    // --- Global text color: one control applies to ALL text objects ---
-    if (Array.isArray(frame.textColors) && frame.textColors.length) {
-      buildGlobalColorControl(frame);
-    }
-  }
-
-  function buildGlobalColorControl(frame) {
-    // Current shared color = fill of the first text object (all are synced).
-    const first = Object.values(textObjects).find(t => t);
-    const current = first ? first.fill : (frame.textColors[0]);
-
-    const cGroup = document.createElement('div');
-    cGroup.className = 'form-group';
-    const cLab = document.createElement('label');
-    cLab.className = 'form-label';
-    cLab.textContent = 'لون النصوص';
-    const cRow = document.createElement('div');
-    cRow.className = 'color-row';
-    cRow.setAttribute('role', 'group');
-    cRow.setAttribute('aria-label', 'لون النصوص');
-
-    frame.textColors.forEach(color => {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'color-dot' + (color.toUpperCase() === String(current).toUpperCase() ? ' active' : '');
-      dot.dataset.color = color;
-      dot.style.background = color;
-      if (color.toUpperCase() === '#FFFFFF') dot.style.border = '2px solid #ccc';
-      dot.setAttribute('aria-label', 'لون النصوص: ' + color);
-      dot.setAttribute('aria-pressed', color.toUpperCase() === String(current).toUpperCase() ? 'true' : 'false');
-      dot.addEventListener('click', () => {
-        cRow.querySelectorAll('.color-dot').forEach(d => {
-          d.classList.remove('active'); d.setAttribute('aria-pressed', 'false');
-        });
-        dot.classList.add('active');
-        dot.setAttribute('aria-pressed', 'true');
-        setGlobalTextColor(color);
-      });
-      cRow.appendChild(dot);
-    });
-
-    cGroup.appendChild(cLab);
-    cGroup.appendChild(cRow);
-    el.textForm.appendChild(cGroup);
-  }
-
-  function setGlobalTextColor(color) {
-    Object.keys(fieldState).forEach(k => { fieldState[k].color = color; });
-    Object.values(textObjects).forEach(t => { if (t) t.set('fill', color); });
-    canvas.renderAll();
   }
 
   /* ===== ZOOM ===== */

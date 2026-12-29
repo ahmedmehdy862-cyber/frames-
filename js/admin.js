@@ -59,6 +59,8 @@
     weak_unlisted_id: 'الفريم غير المُدرج محتاج معرّف طويل (16 حرف على الأقل) — اضغط «توليد معرّف عشوائي».',
     invalid_id: 'المعرّف (id): حروف إنجليزية صغيرة وأرقام وشرطة فقط (2–63 حرفًا).',
     invalid_name: 'اسم الفريم مطلوب (حتى 120 حرفًا).',
+    invalid_canvas: 'أبعاد الإطار غير صالحة (200 بكسل على الأقل في كل اتجاه).',
+    canvas_too_large: 'أبعاد الإطار أكبر من 16.7 ميجابكسل — سفاري على iOS بيرفض يرسم كانفس أكبر من كده.',
     config_too_large: 'إعدادات الفريم كبيرة جدًا.',
     read_failed: 'تعذّر قراءة الملف من الجهاز.'
   };
@@ -301,7 +303,7 @@
     if ($('layerInspector')) $('layerInspector').hidden = true;
     document.querySelectorAll('input[name="vis"]').forEach(r => { r.checked = r.value === (f.visibility || 'public'); });
     updateVisUI(); updateImageInfo();
-    renderTexts(f.text || {});
+    renderTexts(f.text || {}, f.locks || {});
     renderStickers(f.stickers || []);
     renderLayers(f);
     updateLinks();
@@ -357,11 +359,12 @@
   }
 
   /* ---------- النصوص ---------- */
-  function renderTexts(textObj) {
+  function renderTexts(textObj, locks) {
     const c = $('textsContainer'); c.textContent = '';
-    Object.entries(textObj).forEach(([k, cfg]) => c.appendChild(createTextRow(k, cfg)));
+    Object.entries(textObj).forEach(([k, cfg]) => c.appendChild(createTextRow(k, cfg, locks || {})));
   }
-  function createTextRow(key, cfg) {
+  function createTextRow(key, cfg, locks) {
+    const lk = (locks && locks[key]) || {};
     const div = document.createElement('div');
     div.className = 'text-field'; div.dataset.key = key;
     const v = x => esc(x == null ? '' : x);
@@ -385,6 +388,12 @@
       <div class="admin-grid2">
         <label>اللون <input data-field="color" type="color" class="input input--color" value="${/^#[0-9a-fA-F]{6}$/.test(cfg.color || '') ? cfg.color : '#FFFFFF'}"></label>
         <label>المحاذاة <select data-field="align" class="input"><option value="center"${cfg.align === 'center' || !cfg.align ? ' selected' : ''}>وسط</option><option value="left"${cfg.align === 'left' ? ' selected' : ''}>يسار</option><option value="right"${cfg.align === 'right' ? ' selected' : ''}>يمين</option></select></label>
+      </div>
+      <div class="admin-grid4 text-field__locks">
+        <label class="check"><input type="checkbox" data-lock="size"${lk.size ? ' checked' : ''}> اقفل الحجم</label>
+        <label class="check"><input type="checkbox" data-lock="font"${lk.font ? ' checked' : ''}> اقفل الخط</label>
+        <label class="check"><input type="checkbox" data-lock="color"${lk.color ? ' checked' : ''}> اقفل اللون</label>
+        <label class="check"><input type="checkbox" data-lock="position"${lk.position ? ' checked' : ''}> اقفل الموضع</label>
       </div>`;
     div.querySelector('[data-del]').addEventListener('click', () => { div.remove(); markDirty(); refreshLayers(); drawPreview(); });
     div.querySelectorAll('input,select').forEach(inp => {
@@ -637,6 +646,7 @@
     if (!current) return null;
     const vis = (document.querySelector('input[name="vis"]:checked') || {}).value || 'public';
     const text = {};
+    const locks = {};
     document.querySelectorAll('#textsContainer .text-field').forEach(row => {
       const k = row.querySelector('[data-field="key"]').value.trim();
       if (!k) return;
@@ -646,6 +656,9 @@
       const opts = get('options').split(',').map(s => s.trim()).filter(Boolean);
       if (opts.length) o.options = opts;
       text[k] = o;
+      const l = {};
+      row.querySelectorAll('[data-lock]').forEach(cb => { if (cb.checked) l[cb.dataset.lock] = true; });
+      if (Object.keys(l).length) locks[k] = l;
     });
     const stickers = [];
     document.querySelectorAll('#stickersBox [data-sid]').forEach(row => {
@@ -664,7 +677,7 @@
       canvasHeight: +$('fH').value || 2500,
       photoArea: { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 },
       textColors: colors.length ? colors : ['#FFFFFF'],
-      text: base.text, stickers: base.stickers,
+      text: base.text, stickers: base.stickers, locks,
       layerOrder: forLayers ? undefined : layerOrderFromDOM(),
       layerHidden: [...hiddenLayers],
       layerLocked: [...lockedLayers],
