@@ -277,3 +277,13 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .share-new p { margin: 0 0 8px; font-size: .9rem; color: var(--fx-muted); }
 .uses-log { display: grid; gap: 4px; font-size: .85rem; color: var(--fx-muted); padding: 6px 0; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
+
+/* ---------- طبقات الإطار ---------- */
+.layers-map { display: grid; gap: 8px; margin-top: 12px; }
+.layer-row { display: grid; grid-template-columns: 48px minmax(120px, 1fr) 130px auto; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--fx-line, #2E2F37); border-radius: 12px; background: var(--fx-surface-2, #23242B); }
+.layer-row__thumb { width: 48px; height: 48px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(#23242B 0% 25%, #191A1F 0% 50%) 0 / 12px 12px; }
+.layer-row__box { display: flex; gap: 6px; grid-column: 1 / -1; }
+.layer-row__num { display: flex; align-items: center; gap: 4px; font-size: .78rem; color: var(--fx-muted, #B9B4AA); }
+.layer-row__num .input { width: 76px; padding: 6px 8px; }
+.layer-row__act { display: flex; gap: 4px; }
+.admin-hint--warn { color: var(--fx-danger-text, #FF8E78); }

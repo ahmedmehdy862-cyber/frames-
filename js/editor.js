@@ -20,6 +20,7 @@ const Editor = (() => {
   let textObjects = {};        // key -> fabric.Text
   let stickerObjects = {};     // id -> fabric.Image
   let fieldState = {};         // key -> { text, fontSize, color }
+  let frameLayerObjects = [];  // صور طبقات الإطار (role=art)
   let currentStep = 1;
   let frameConfig = null;
 
@@ -221,7 +222,72 @@ const Editor = (() => {
     return area > MAX_CANVAS_PIXELS ? { w: Math.round(w), h: Math.round(h), mp: +(area / 1e6).toFixed(1) } : null;
   }
 
+  /* إطار بطبقات: كل طبقة أصل لوحده. طبقة role=photo هي فتحة الصورة،
+     والطبقات اللي فوقها هي اللي بترسم البرواز فوق صورة المستخدم.
+     إطار من غير layers بيمشي على المسار القديم زي ما هو. */
+  function layeredFrame(frame) {
+    return Array.isArray(frame.layers) && frame.layers.length > 0;
+  }
+
+  function loadLayeredFrame(frame) {
+    const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
+    if (tooBig) {
+      App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
+        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
+      return;
+    }
+    const order = Array.isArray(frame.layerOrder) && frame.layerOrder.length
+      ? frame.layerOrder
+      : frame.layers.map(l => l.id);
+    const byId = new Map(frame.layers.map(l => [l.id, l]));
+    const photoLayer = frame.layers.find(l => l.role === 'photo');
+    if (photoLayer) {
+      frame.photoArea = { x: photoLayer.x, y: photoLayer.y, width: photoLayer.w, height: photoLayer.h };
+    }
+
+    (frameLayerObjects || []).forEach(o => canvas.remove(o));
+    frameLayerObjects = [];
+    if (frameImage) { canvas.remove(frameImage); frameImage = null; }
+    Object.values(stickerObjects).forEach(o => canvas.remove(o)); stickerObjects = {};
+    Object.values(textObjects).forEach(o => { if (o) canvas.remove(o); }); textObjects = {};
+
+    const art = order.map(id => byId.get(id)).filter(l => l && l.role === 'art' && l.asset);
+    let left = art.length;
+
+    function afterLayers() {
+      restack();
+      if (el.canvasEmpty) el.canvasEmpty.style.display = 'none';
+      if (el.canvasContainer) el.canvasContainer.style.display = '';
+      if (el.canvasControls) el.canvasControls.style.display = '';
+      canvas.renderAll();
+      fitCanvas();
+      createTexts(frameConfig);
+      buildForm(frameConfig);
+      renderLayersPanel();
+      if (userImage) repositionImage();
+    }
+
+    if (!art.length) { afterLayers(); return; }
+    art.forEach(l => {
+      fabric.Image.fromURL(Api.imageUrl(l.asset), (img, err) => {
+        if (!err && img && img.width) {
+          img.set({
+            left: l.x, top: l.y,
+            scaleX: l.w / img.width, scaleY: l.h / img.height,
+            selectable: false, evented: false, hasControls: false, hasBorders: false
+          });
+          img._layerId = l.id;
+          frameLayerObjects.push(img);
+          canvas.add(img);
+        }
+        left -= 1;
+        if (left === 0) afterLayers();
+      }, { crossOrigin: 'anonymous' });
+    });
+  }
+
   function loadFrame(frame) {
+    if (layeredFrame(frame)) { loadLayeredFrame(frame); return; }
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +

@@ -390,6 +390,41 @@ const Importers = (() => {
   /* ======================================================
      الواجهة العامة
      ====================================================== */
+
+  /* ======================================================
+     تصدير كل طبقة كأصل لوحدها (إطارات بطبقات)
+     بيرجّع الطبقات الظاهرة بس، كل واحدة PNG بمقاسها وموضعها في التصميم.
+     ====================================================== */
+  async function importLayers(file) {
+    if (!file) fail('لم يتم اختيار ملف.');
+    if (file.size > MAX_SRC) fail('حجم الملف أكبر من 500MB. صغّر الملف أو صدّر نسخة PSD أخف ثم أعد المحاولة.');
+    const buf = await file.arrayBuffer();
+    const kind = sniff(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)));
+    const isPsd = kind === 'psd' || kind === 'psb';
+    if (!isPsd) fail('استيراد الطبقات بيدعم PSD/PSB. للـTIFF ارفع الطبقات كصور، أو صدّر PSD.');
+    beginBusy('جارٍ قراءة الطبقات…');
+    try {
+      await ensure('psd');
+      const root = window.agPsd.readPsd(buf, { skipThumbnail: true });
+      if (!root || !root.children) fail('لم أجد طبقات داخل الملف.');
+      const W = root.width || (root.canvas && root.canvas.width) || 0;
+      const H = root.height || (root.canvas && root.canvas.height) || 0;
+      const leaves = [];
+      (function walk(nodes) {
+        (nodes || []).forEach(n => {
+          if (n.children && n.children.length) { walk(n.children); return; }
+          if (!n.canvas) return;
+          if (n.hidden) return;
+          const b = bounds(n);
+          if (!(b.width > 0) || !(b.height > 0)) return;
+          leaves.push({ name: String(n.name || 'طبقة'), canvas: n.canvas, x: b.x, y: b.y, w: b.width, h: b.height });
+        });
+      })(root.children);
+      if (!leaves.length) fail('كل الطبقات مخفية أو فاضية — أظهر الطبقات اللي عايزها ثم أعد المحاولة.');
+      return { width: W, height: H, layers: leaves };
+    } finally { endBusy(); }
+  }
+
   async function importFile(file) {
     if (!file) fail('لم يتم اختيار ملف.');
     if (file.size > MAX_SRC) fail('حجم الملف أكبر من 500MB. صغّر الملف أو صدّر نسخة PSD أخف ثم أعد المحاولة.');
@@ -411,7 +446,7 @@ const Importers = (() => {
     }
   }
 
-  return { importFile, sniff, _compose: composeLayers };
+  return { importFile, importLayers, sniff, _compose: composeLayers };
 })();
 
 /* admin.js يتحقق من window.Importers — التصريح const لا يضيف خاصية إلى window */

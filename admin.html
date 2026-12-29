@@ -236,6 +236,21 @@
 
           <div class="admin-card">
             <div class="row-between">
+              <h3 class="admin-card__title" style="margin:0">طبقات الإطار</h3>
+              <span class="badge badge--private" id="layersCountBadge" hidden></span>
+            </div>
+            <p class="admin-hint">ارفع ملف PSD فتُقرأ طبقاته، أو اختار كذا صورة فكل واحدة تبقى طبقة. حدّد بعدها أنهي طبقة هي <b>فتحة الصورة</b> (واحدة بس)، وأنهي طبقة <b>نص</b>، والباقي بيتعامل كرسم. الحد 12 طبقة.</p>
+            <p class="admin-hint admin-hint--warn">الطبقات بتطلع زي ما هي مسطحة: أنماط الدمج والتأثيرات (الظل، الإطار، اللمعة) مش بتفضل قابلة للتعديل جوه الإطار. راجع المعاينة قبل النشر.</p>
+            <div class="row-gap">
+              <input type="file" id="layerFiles" class="input" multiple accept=".psd,.psb,image/png,image/webp,image/jpeg">
+              <button type="button" id="btnImportLayers" class="btn btn--amber btn--sm">استيراد كطبقات</button>
+              <button type="button" id="btnClearLayers" class="btn btn--ghost btn--sm">مسح الطبقات</button>
+            </div>
+            <div id="layersMap" class="layers-map"></div>
+          </div>
+
+          <div class="admin-card">
+            <div class="row-between">
               <h3 class="admin-card__title" style="margin:0">النصوص</h3>
               <button type="button" id="btnAddText" class="btn btn--amber btn--sm">+ إضافة نص</button>
             </div>

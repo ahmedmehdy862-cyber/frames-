@@ -110,6 +110,25 @@ const Api = (() => {
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
         w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
       })).filter(s => s.id && s.image) : [],
+      layers: (function () {
+        const out = [];
+        const src = Array.isArray(c.layers) ? c.layers : [];
+        src.slice(0, 12).forEach(l => {
+          if (!l || typeof l !== 'object') return;
+          const id = String(l.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+          if (!id) return;
+          const role = ['art', 'photo', 'text'].includes(l.role) ? l.role : 'art';
+          out.push({
+            id, role,
+            name: String(l.name || id).slice(0, 60),
+            asset: l.asset ? String(l.asset).slice(0, 300) : '',
+            x: num(l.x, 0, -W, W * 2), y: num(l.y, 0, -H, H * 2),
+            w: num(l.w, W, 1, W * 2), h: num(l.h, H, 1, H * 2),
+            textKey: l.textKey ? String(l.textKey).slice(0, 40) : undefined
+          });
+        });
+        return out.length ? out : undefined;
+      })(),
       locks: (function () {
         const out = {};
         const src = c.locks && typeof c.locks === 'object' ? c.locks : {};
@@ -144,7 +163,8 @@ const Api = (() => {
         layerOrder: f.layerOrder,
         layerHidden: f.layerHidden || [],
         layerLocked: f.layerLocked || [],
-        locks: f.locks || {}
+        locks: f.locks || {},
+        layers: f.layers || undefined
       }
     };
   }

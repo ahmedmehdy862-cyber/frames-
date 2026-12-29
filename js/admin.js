@@ -287,6 +287,8 @@
      النموذج
      ====================================================== */
   function fillForm(f) {
+    frameLayers = Array.isArray(f.layers) ? JSON.parse(JSON.stringify(f.layers)) : [];
+    renderLayersMap();
     $('fName').value = f.name || '';
     $('fId').value = f.id || '';
     $('fW').value = f.canvasWidth || 2500;
@@ -678,6 +680,8 @@
       photoArea: { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 },
       textColors: colors.length ? colors : ['#FFFFFF'],
       text: base.text, stickers: base.stickers, locks,
+      layers: frameLayers.length ? frameLayers : undefined,
+      layerOrder: frameLayers.length ? frameLayers.map(l => l.id) : undefined,
       layerOrder: forLayers ? undefined : layerOrderFromDOM(),
       layerHidden: [...hiddenLayers],
       layerLocked: [...lockedLayers],
@@ -1179,6 +1183,205 @@
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
     const b = new Uint32Array(16); crypto.getRandomValues(b);
     return [...b].map(n => chars[n % chars.length]).join('');
+  }
+
+  /* ======================================================
+     طبقات الإطار
+     كل طبقة أصل لوحدها، والدور بيقول للمحرر إيه هي.
+     ====================================================== */
+  let frameLayers = [];
+
+  const LAYER_ROLES = [
+    { value: 'art', label: 'رسم' },
+    { value: 'photo', label: 'فتحة الصورة' },
+    { value: 'text', label: 'نص' }
+  ];
+
+  function layerIdFrom(name, taken) {
+    let base = String(name || 'layer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'layer';
+    let id = base, n = 1;
+    while (taken.has(id)) id = base + '-' + (++n);
+    return id;
+  }
+
+  async function blobToLayer(blob, name, box) {
+    const shrunk = await shrinkToWebp(blob);
+    const path = await Api.uploadImage(shrunk.blob, shrunk.ext || 'webp');
+    return {
+      id: layerIdFrom(name, new Set(frameLayers.map(l => l.id))),
+      name: String(name || 'طبقة').slice(0, 60),
+      asset: path,
+      role: 'art',
+      x: Math.round(box.x), y: Math.round(box.y),
+      w: Math.round(box.w), h: Math.round(box.h)
+    };
+  }
+
+  async function composeLayerPreview() {
+    const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
+    const art = frameLayers.filter(l => l.role === 'art' && l.asset);
+    if (!art.length) return null;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    for (const l of art) {
+      const img = await new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = Api.imageUrl(l.asset); });
+      if (img) ctx.drawImage(img, l.x, l.y, l.w, l.h);
+    }
+    const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.9));
+    if (!blob) return null;
+    return await Api.uploadImage(blob, 'webp');
+  }
+
+  async function importLayersFrom(files) {
+    const list = [...files];
+    if (!list.length) return;
+    if (frameLayers.length >= 12) { toast('الحد 12 طبقة. امسح طبقة الأول.', 'error'); return; }
+    const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
+    const btn = $('btnImportLayers'); btn.disabled = true;
+    try {
+      const isPsd = list.length === 1 && /\.(psd|psb)$/i.test(list[0].name);
+      if (isPsd) {
+        const out = await Importers.importLayers(list[0]);
+        const scale = Math.min(W / (out.width || W), H / (out.height || H), 1);
+        const room = Math.max(0, 12 - frameLayers.length);
+        const picked = out.layers.slice(0, room);
+        if (out.layers.length > room) toast('الملف فيه ' + out.layers.length + ' طبقة، هيتاخد ' + room + ' بس (حد 12).', 'info', 8000);
+        for (const leaf of picked) {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(leaf.w * scale));
+          c.height = Math.max(1, Math.round(leaf.h * scale));
+          c.getContext('2d').drawImage(leaf.canvas, 0, 0, c.width, c.height);
+          const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+          frameLayers.push(await blobToLayer(blob, leaf.name, {
+            x: leaf.x * scale, y: leaf.y * scale, w: leaf.w * scale, h: leaf.h * scale
+          }));
+        }
+      } else {
+        for (const file of list) {
+          if (frameLayers.length >= 12) { toast('الحد 12 طبقة.', 'info'); break; }
+          const prep = await prepareImage(file);
+          if (!prep) continue;
+          const k = Math.min(W / prep.w, H / prep.h, 1);
+          frameLayers.push(await blobToLayer(prep.blob, (file.name || 'طبقة').replace(/\.[^.]+$/, ''), {
+            x: (W - prep.w * k) / 2, y: (H - prep.h * k) / 2, w: prep.w * k, h: prep.h * k
+          }));
+        }
+      }
+      renderLayersMap();
+      markDirty(); drawPreview();
+      toast('اتضافت ' + frameLayers.length + ' طبقة. حدّد فتحة الصورة.', 'success', 6000);
+      try {
+        const flat = await composeLayerPreview();
+        if (flat) { current.imagePath = flat; current.image = Api.imageUrl(flat); }
+      } catch (e) { /* القائمة تقدر تستغنى عن الصورة المسطحة */ }
+    } catch (e) { toast(errText(e), 'error', 8000); }
+    finally { btn.disabled = false; $('layerFiles').value = ''; }
+  }
+
+  function renderLayersMap() {
+    const box = $('layersMap');
+    if (!box) return;
+    box.textContent = '';
+    const badge = $('layersCountBadge');
+    if (badge) { badge.textContent = frameLayers.length ? frameLayers.length + ' / 12' : ''; badge.hidden = !frameLayers.length; }
+    if (!frameLayers.length) {
+      const p = document.createElement('p');
+      p.className = 'admin-hint';
+      p.textContent = 'مفيش طبقات. الإطار ده بيتعامل كصورة واحدة مسطحة زي الأول.';
+      box.appendChild(p);
+      return;
+    }
+    const photos = frameLayers.filter(l => l.role === 'photo').length;
+    if (photos !== 1) {
+      const warn = document.createElement('p');
+      warn.className = 'admin-hint admin-hint--warn';
+      warn.textContent = photos === 0 ? 'لازم تحدد طبقة واحدة كفتحة صورة، وإلا الإطار مش هيتنشر.'
+                                      : 'فيه أكتر من فتحة صورة — سيب واحدة بس.';
+      box.appendChild(warn);
+    }
+    frameLayers.forEach((l, i) => {
+      const row = document.createElement('div');
+      row.className = 'layer-row';
+      row.dataset.lid = l.id;
+
+      const thumb = document.createElement('img');
+      thumb.className = 'layer-row__thumb';
+      thumb.src = l.asset ? Api.imageUrl(l.asset) : '';
+      thumb.alt = '';
+
+      const name = document.createElement('input');
+      name.className = 'input input--inline';
+      name.value = l.name;
+      name.maxLength = 60;
+      name.setAttribute('aria-label', 'اسم الطبقة');
+      name.addEventListener('input', () => { l.name = name.value; markDirty(); });
+
+      const role = document.createElement('select');
+      role.className = 'input';
+      role.setAttribute('aria-label', 'دور الطبقة');
+      LAYER_ROLES.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r.value; o.textContent = r.label;
+        if (r.value === l.role) o.selected = true;
+        role.appendChild(o);
+      });
+      role.addEventListener('change', () => {
+        l.role = role.value;
+        if (l.role === 'photo') {
+          /* فتحة واحدة بس: أي فتحة تانية بترجع رسم */
+          frameLayers.forEach(o => { if (o !== l && o.role === 'photo') o.role = 'art'; });
+        }
+        if (l.role === 'text' && !l.textKey) {
+          const keys = Object.keys(collectForm(true).text || {});
+          l.textKey = keys[0] || 'name';
+        }
+        renderLayersMap(); markDirty(); drawPreview();
+      });
+
+      const box4 = document.createElement('div');
+      box4.className = 'layer-row__box';
+      [['x', 'X'], ['y', 'Y'], ['w', 'عرض'], ['h', 'ارتفاع']].forEach(([k, lab]) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'layer-row__num';
+        wrap.textContent = lab;
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.className = 'input'; inp.value = Math.round(l[k]);
+        inp.addEventListener('input', () => { l[k] = +inp.value || 0; markDirty(); drawPreview(); });
+        wrap.appendChild(inp);
+        box4.appendChild(wrap);
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'layer-row__act';
+      const mk = (txt, fn, disabled) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn--ghost btn--sm'; b.textContent = txt; b.disabled = !!disabled;
+        b.addEventListener('click', fn); actions.appendChild(b);
+      };
+      mk('↑', () => { if (i > 0) { [frameLayers[i - 1], frameLayers[i]] = [frameLayers[i], frameLayers[i - 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === 0);
+      mk('↓', () => { if (i < frameLayers.length - 1) { [frameLayers[i + 1], frameLayers[i]] = [frameLayers[i], frameLayers[i + 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === frameLayers.length - 1);
+      mk('حذف', () => { frameLayers.splice(i, 1); renderLayersMap(); markDirty(); drawPreview(); });
+
+      let textKeySel = null;
+      if (l.role === 'text') {
+        textKeySel = document.createElement('select');
+        textKeySel.className = 'input';
+        textKeySel.setAttribute('aria-label', 'مفتاح النص');
+        const keys = Object.keys(collectForm(true).text || {});
+        (keys.length ? keys : ['name']).forEach(k => {
+          const o = document.createElement('option'); o.value = k; o.textContent = k;
+          if (k === l.textKey) o.selected = true;
+          textKeySel.appendChild(o);
+        });
+        textKeySel.addEventListener('change', () => { l.textKey = textKeySel.value; markDirty(); });
+      }
+
+      row.append(thumb, name, role);
+      if (textKeySel) row.appendChild(textKeySel);
+      row.append(box4, actions);
+      box.appendChild(row);
+    });
   }
 
   /* ======================================================
