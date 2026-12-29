@@ -1,57 +1,5 @@
 [
   {
-    "id": "lockprobe-h5gwz0389amz",
-    "name": "إطار تجربة الأقفال",
-    "visibility": "public",
-    "imagePath": "assets/frames/midnight-gold.webp",
-    "image": "assets/frames/midnight-gold.webp",
-    "canvasWidth": 2500,
-    "canvasHeight": 2500,
-    "photoArea": {
-      "x": 550,
-      "y": 300,
-      "width": 1400,
-      "height": 1400
-    },
-    "textColors": [
-      "#FFFFFF",
-      "#FBAE42"
-    ],
-    "text": {
-      "name": {
-        "x": 1250,
-        "y": 1873,
-        "fontSize": 72,
-        "fontWeight": "bold",
-        "color": "#FFFFFF",
-        "align": "center",
-        "label": "الاسم",
-        "placeholder": "أدخل اسمك"
-      },
-      "lockedSize": {
-        "x": 1250,
-        "y": 1500,
-        "fontSize": 60,
-        "fontWeight": "bold",
-        "color": "#FFFFFF",
-        "align": "center",
-        "label": "مقفول الحجم والخط",
-        "placeholder": "جرب"
-      },
-      "lockedPos": {
-        "x": 1250,
-        "y": 1200,
-        "fontSize": 48,
-        "fontWeight": "normal",
-        "color": "#FBAE42",
-        "align": "center",
-        "label": "مقفول الموضع",
-        "placeholder": "جرب"
-      }
-    },
-    "stickers": []
-  },
-  {
     "id": "midnight-gold",
     "name": "Midnight Gold — شهادة أنيقة",
     "visibility": "public",
