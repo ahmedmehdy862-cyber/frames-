@@ -701,6 +701,26 @@
 /* Desktop: the layers panel is a column beside the canvas, not a float over it.
    He treats overlapping elements as a defect, and this panel sits on the artwork. */
 @media (min-width: 901px) {
+  /* The stage is the viewport, not the sidebar's height. Without this a tall
+     panel (step 3 has the most controls) stretched the grid row and the frame
+     centred inside it, landing below the fold. The panel now scrolls inside
+     itself and the stage keeps a fixed height. */
+  .editor-main:has(.editor-layout) {
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .editor-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .sidebar { min-height: 0; }
+  .sidebar__body { overflow-y: auto; }
+  .canvas-area { min-height: 0; overflow: auto; }
+
   .fc-layers {
     position: static;
     order: -1;
