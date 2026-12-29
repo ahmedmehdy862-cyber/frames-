@@ -8,4 +8,4 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "frameo"
-database_id = "PASTE_YOUR_D1_DATABASE_ID"
+database_id = "85a17b2b-cff0-4dd7-a4f6-0ad860e58fcf"
