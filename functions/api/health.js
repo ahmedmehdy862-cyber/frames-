@@ -5,7 +5,7 @@ import { first } from '../_lib/db.js';
 import { driverName } from '../_lib/storage.js';
 
 export async function onRequestGet({ env }) {
-  const out = { ok: false, db: false, storage: driverName(env), write_token: null, frames: null, repo_mb: null, repo_http: null };
+  const out = { ok: false, db: false, storage: driverName(env), write_token: null, frames: null, repo_mb: null, repo_http: null, repo: null };
 
   try {
     const row = await first(env, 'select count(*) as n from frames');
@@ -23,6 +23,7 @@ export async function onRequestGet({ env }) {
 
     /* how close the repo is to the size GitHub stops liking (about 1 GB) */
     try {
+      out.repo = env.GITHUB_REPO ? String(env.GITHUB_REPO) : null;
       const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPO, {
         headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, 'user-agent': 'frameo-health' }
       });
