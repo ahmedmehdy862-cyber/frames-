@@ -1,7 +1,7 @@
 /* ========================================
    FRAMEO — لوحة الإدارة (V4 — آمنة)
-   - دخول حقيقي عبر Supabase Auth (إيميل + كلمة مرور)
-   - الصلاحيات تُفرض في قاعدة البيانات (RLS) وليس هنا
+   - دخول حقيقي بحساب الموقع: جلسة في D1 وكوكي، والدور admin
+   - الصلاحيات تُفرض في السيرفر (functions/api/admin/_middleware.js) وليس هنا
    - رفع PNG / SVG / WEBP / JPG للإدارة فقط (SVG يُنظَّف قبل الرفع)
    - إدارة الحسابات (للمالك owner فقط) عبر Edge Function
    ======================================== */
@@ -75,12 +75,18 @@
      ====================================================== */
   async function boot() {
     bindStatic();
+    bindAuth();
+
+    /* أول مرة: اللوحة بتفتح برابط إعداد لمرة واحدة، وفيه توكن في الـ hash */
+    const setupToken = new URLSearchParams(location.hash.replace(/^#/, '')).get('setup') || '';
+    if (setupToken) { openSetup(setupToken); return; }
+
     let prof = null;
     try {
       prof = await Api.getProfile();
     } catch (e) {
       if (e && e.status === 401) {
-        showLoginMsg('انتهت الجلسة. أعد تحميل الصفحة لتسجيل الدخول من جديد.');
+        showLoginMsg('');
         show('loginScreen');
       } else {
         show('setupNotice');
@@ -116,7 +122,98 @@
   async function logout() {
     if (dirty && !confirm('لديك تعديلات غير محفوظة. تسجيل الخروج الآن؟')) return;
     dirty = false;
-    location.href = '/cdn-cgi/access/logout';
+    try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch (e) { /* ignore */ }
+    location.href = 'admin.html';
+  }
+
+  /* ---------- الدخول والإعداد ---------- */
+  function bindAuth() {
+    const login = $('loginForm');
+    if (login) login.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const btn = $('btnLogin');
+      const email = ($('loginEmail').value || '').trim();
+      const password = $('loginPass').value || '';
+      if (!email || !password) return;
+      btn.disabled = true; btn.textContent = '…جارٍ الدخول';
+      showLoginMsg('');
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email, password })
+        });
+        if (res.ok) { location.href = 'admin.html'; return; }
+        const data = await res.json().catch(() => ({}));
+        showLoginMsg(loginMessage(data.error || ('http_' + res.status)));
+      } catch (e) {
+        showLoginMsg('تعذّر الاتصال بالخادم. جرّب تاني.');
+      }
+      btn.disabled = false; btn.textContent = 'دخول';
+    });
+
+    const setup = $('setupForm');
+    if (setup) setup.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const token = setup.dataset.token || '';
+      const pass = $('setupPass').value || '';
+      const pass2 = $('setupPass2').value || '';
+      if (pass !== pass2) { showSetupMsg('كلمتا المرور غير متطابقتين.'); return; }
+      if (pass.length < 10) { showSetupMsg('كلمة المرور لازم 10 أحرف على الأقل.'); return; }
+      const btn = $('btnSetup');
+      btn.disabled = true; btn.textContent = '…جارٍ الحفظ';
+      showSetupMsg('');
+      try {
+        const res = await fetch('/api/auth/setup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ token, password: pass })
+        });
+        if (res.ok) { location.href = 'admin.html'; return; }
+        const data = await res.json().catch(() => ({}));
+        showSetupMsg(loginMessage(data.error || ('http_' + res.status)));
+      } catch (e) {
+        showSetupMsg('تعذّر الاتصال بالخادم. جرّب تاني.');
+      }
+      btn.disabled = false; btn.textContent = 'حفظ وكمل';
+    });
+  }
+
+  function loginMessage(code) {
+    const map = {
+      invalid_credentials: 'البريد أو كلمة المرور غير صحيحة.',
+      too_many_attempts: 'محاولات كثيرة. استنى ربع ساعة وجرّب تاني.',
+      account_disabled: 'الحساب موقوف. كلّم المالك.',
+      invalid_token: 'رابط الإعداد منتهي أو استُخدم قبل كده.',
+      password_too_short: 'كلمة المرور لازم 10 أحرف على الأقل.',
+      bad_origin: 'الطلب جاي من نطاق تاني — أعد تحميل الصفحة.',
+      db_not_configured: 'قاعدة البيانات غير مربوطة.',
+      forbidden: 'الحساب ده مش مدير.'
+    };
+    return map[code] || 'حصل خطأ. جرّب تاني.';
+  }
+
+  function showSetupMsg(t) { const el = $('setupErr'); if (el) { el.textContent = t; el.hidden = !t; } }
+
+  async function openSetup(token) {
+    show('setupScreen');
+    const form = $('setupForm');
+    if (form) form.dataset.token = token;
+    try {
+      const res = await fetch('/api/auth/setup?t=' + encodeURIComponent(token), { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!data.valid) {
+        showSetupMsg('الرابط ده انتهى أو استُخدم قبل كده. اطلب رابط إعداد جديد.');
+        if (form) form.hidden = true;
+        return;
+      }
+      const who = $('setupWho');
+      if (who) who.textContent = 'هتحفظ كلمة مرور لحساب ' + data.email;
+    } catch (e) {
+      showSetupMsg('تعذّر التحقق من الرابط. جرّب تاني.');
+    }
   }
 
   function switchTab(name) {

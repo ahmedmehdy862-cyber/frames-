@@ -1,27 +1,40 @@
 /* ==========================================================================
    FRAMEO — Brand & Motion System (RTL-first)
    يُحمَّل بعد style.css/editor.css في المحرر، ووحده في الصفحة الرئيسية وحول.
-   الألوان: بنفسجي → وردي → برتقالي → أصفر (من دليل الهوية)
+   الألوان: SEAL — زمردي للحركة، نحاسي للاحتفال، وأسطح هادئة
    ========================================================================== */
 
 @import url('fonts.css');
 
 :root {
-  --fx-bg: #0a0d1c;
-  --fx-bg-2: #0e1226;
-  --fx-surface: rgba(255, 255, 255, 0.045);
-  --fx-surface-2: rgba(255, 255, 255, 0.075);
-  --fx-line: rgba(255, 255, 255, 0.10);
-  --fx-text: #f5f6fb;
-  --fx-muted: #9aa2bd;
+  /* SEAL — dark. Brand green is for actions only; brass is the celebratory and
+     category mark. The palette sheet has no gradients: the two gradient tokens
+     are flat fills, and depth comes from surface to surface-2, never from brand. */
+  --fx-bg: #0C1512;
+  --fx-bg-2: #131F1A;
+  --fx-surface: #131F1A;
+  --fx-surface-2: #1A2A23;
+  --fx-line: #26362E;
+  --fx-line-strong: #37493F;
+  --fx-text: #EFE9DC;
+  --fx-muted: #A9B3A9;
 
-  --fx-violet: #5e3bff;
-  --fx-pink: #ff2d7a;
-  --fx-orange: #ff8a00;
-  --fx-yellow: #ffd141;
+  --fx-brand: #34C08F;
+  --fx-on-brand: #08130E;
+  --fx-accent: #E9B75C;
+  --fx-cat-1: #E9B75C;
+  --fx-cat-2: #8FB6DE;
+  --fx-cat-3: #D79AAE;
+  --fx-cat-4: #9FB98A;
 
-  --fx-grad: linear-gradient(120deg, #5e3bff 0%, #ff2d7a 52%, #ff8a00 100%);
-  --fx-grad-wide: linear-gradient(100deg, #5e3bff, #ff2d7a, #ff8a00, #ffd141, #ff8a00, #ff2d7a, #5e3bff);
+  /* legacy names kept: several hundred rules already read them */
+  --fx-violet: var(--fx-brand);
+  --fx-pink: var(--fx-accent);
+  --fx-orange: var(--fx-cat-3);
+  --fx-yellow: var(--fx-accent);
+
+  --fx-grad: var(--fx-brand);
+  --fx-grad-wide: var(--fx-accent);
 
   --fx-font: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --fx-font-latin: 'Poppins', 'Cairo', sans-serif;
@@ -132,7 +145,7 @@ body.fx {
 .btn--full { width: 100%; }
 
 .btn--amber, .btn--primary {
-  color: #fff; background: var(--fx-grad); background-size: 160% 100%; background-position: 0 0;
+  color: var(--fx-on-brand); background: var(--fx-grad); background-size: 160% 100%; background-position: 0 0;
   box-shadow: 0 10px 30px rgba(255, 45, 122, .28), inset 0 1px 0 rgba(255, 255, 255, .3);
 }
 .btn--amber:hover, .btn--primary:hover { transform: translateY(-3px); background-position: 100% 0; box-shadow: 0 16px 44px rgba(255, 45, 122, .42), inset 0 1px 0 rgba(255, 255, 255, .35); }

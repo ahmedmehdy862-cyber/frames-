@@ -6,7 +6,7 @@
    ======================================== */
 'use strict';
 
-const VERSION = 'frameo-v2.0.0';
+const VERSION = 'frameo-v2.0.1';
 const CORE = 'frameo-core-' + VERSION;
 const RUNTIME = 'frameo-runtime-' + VERSION;
 
@@ -37,9 +37,7 @@ const PRECACHE = [
   './js/export.js',
   './js/importers.js',
   './js/vendor/fabric.min.js',
-  './js/vendor/ag-psd.js',
-  './js/vendor/UTIF.js',
-  './js/vendor/pako.min.js',
+  /* PSD/TIFF parsers are loaded on demand by js/importers.js: never precached */
   './js/vendor/dompurify.min.js',
   './assets/brand/favicon-48.png',
   './assets/brand/apple-touch-icon.png',

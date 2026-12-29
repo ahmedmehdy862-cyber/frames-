@@ -31,13 +31,13 @@
 /* ---------- حقول ---------- */
 .admin-body label { display: block; font-size: .88rem; font-weight: 700; color: #d6daea; margin-bottom: 12px; }
 .input { width: 100%; padding: 11px 14px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--fx-line, rgba(255,255,255,.12)); background: rgba(255,255,255,.06); color: #fff; font: inherit; font-size: .95rem; transition: border-color .2s, box-shadow .2s, background .2s; }
-.input:focus { outline: none; border-color: var(--fx-pink, #ff2d7a); box-shadow: 0 0 0 3px rgba(255,45,122,.2); background: rgba(255,255,255,.09); }
+.input:focus { outline: none; border-color: var(--fx-accent, #E9B75C); box-shadow: 0 0 0 3px rgba(233,183,92,.22); background: rgba(255,255,255,.09); }
 .input[readonly] { opacity: .8; }
 .input--inline { display: inline-block; width: 150px; margin: 0 6px; padding: 5px 9px; }
 .input--color { height: 44px; padding: 3px; cursor: pointer; }
 select.input option { background: #14183a; color: #fff; }
 input[type="file"].input { padding: 9px; }
-input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px 14px; border: 0; border-radius: 9px; background: var(--fx-grad, linear-gradient(120deg,#5e3bff,#ff2d7a)); color: #fff; font-weight: 800; cursor: pointer; font-family: inherit; }
+input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px 14px; border: 0; border-radius: 9px; background: var(--fx-grad, #34C08F); color: var(--fx-on-brand, #08130E); font-weight: 800; cursor: pointer; font-family: inherit; }
 .row-gap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .row-gap > .input { flex: 1; min-width: 0; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -49,7 +49,7 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .tabs { display: flex; gap: 6px; flex: 1; }
 .admin-body .tab-btn { padding: 8px 20px; border-radius: 999px; font-weight: 800; font-size: .92rem; color: var(--fx-muted, #9aa2bd); transition: all .25s; }
 .tab-btn:hover { color: #fff; background: rgba(255,255,255,.07); }
-.tab-btn.active { color: #fff; background: var(--fx-grad, linear-gradient(120deg,#5e3bff,#ff2d7a)); box-shadow: 0 6px 20px rgba(255,45,122,.3); }
+.tab-btn.active { color: var(--fx-on-brand, #08130E); background: var(--fx-grad, #34C08F); box-shadow: 0 6px 20px rgba(52,192,143,.22); }
 .admin-header__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .me-chip { display: flex; flex-direction: column; line-height: 1.25; padding-inline-end: 10px; border-inline-end: 1px solid var(--fx-line, rgba(255,255,255,.1)); margin-inline-end: 4px; }
 .me-chip b { font-size: .85rem; }
@@ -260,3 +260,11 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
   .admin-header__actions { gap: 6px; }
   .admin-header .btn--sm { padding: 8px 10px; }
 }
+
+
+/* ---------- بوابة الدخول ---------- */
+.gate__form { display: grid; gap: 14px; margin-top: 10px; }
+.gate__form label { display: grid; gap: 6px; font-weight: 700; font-size: .95rem; }
+.legend-dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-inline-end: 6px; vertical-align: -2px; }
+.legend-dot--photo { background: color-mix(in srgb, var(--fx-brand) 45%, transparent); border: 1px dashed var(--fx-brand); }
+.legend-dot--text { background: var(--fx-accent); }

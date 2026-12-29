@@ -6,10 +6,10 @@
   <title>لوحة التحكم | FRAMEO</title>
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#0a0d1c">
+  <meta name="theme-color" content="#0C1512">
   <link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png">
-  <link rel="stylesheet" href="css/frameo.css?v=1.0.6">
-  <link rel="stylesheet" href="css/admin.css?v=1.0.6">
+  <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
+  <link rel="stylesheet" href="css/admin.css?v=2.0.1">
 </head>
 <body class="admin-body">
 
@@ -34,10 +34,37 @@
   <section id="loginScreen" class="gate" hidden>
     <div class="gate__card">
       <div class="gate__brand"><span class="logo__mark"></span><span class="logo__word"></span></div>
-      <h2>انتهت الجلسة</h2>
+      <h2>دخول اللوحة</h2>
       <p id="loginErr" class="gate__err" role="alert" hidden></p>
-      <p>الدخول بقى عبر Cloudflare Access: كود على إيميلك، ومفيش كلمة مرور في الموقع.</p>
-      <button type="button" class="btn btn--amber btn--xl btn--full" onclick="location.reload()">إعادة التحميل</button>
+      <form id="loginForm" class="gate__form" autocomplete="on">
+        <label>البريد الإلكتروني
+          <input id="loginEmail" type="email" class="input" dir="ltr" required autocomplete="username" spellcheck="false">
+        </label>
+        <label>كلمة المرور
+          <input id="loginPass" type="password" class="input" dir="ltr" required autocomplete="current-password">
+        </label>
+        <button type="submit" id="btnLogin" class="btn btn--amber btn--xl btn--full">دخول</button>
+      </form>
+      <a href="index.html" class="gate__back">→ العودة للموقع</a>
+    </div>
+  </section>
+
+  <!-- أول مرة: رابط الإعداد -->
+  <section id="setupScreen" class="gate" hidden>
+    <div class="gate__card">
+      <div class="gate__brand"><span class="logo__mark"></span><span class="logo__word"></span></div>
+      <h2>إعداد حساب المالك</h2>
+      <p id="setupErr" class="gate__err" role="alert" hidden></p>
+      <p id="setupWho" class="admin-hint"></p>
+      <form id="setupForm" class="gate__form" autocomplete="off">
+        <label>كلمة المرور (10 أحرف على الأقل)
+          <input id="setupPass" type="password" class="input" dir="ltr" minlength="10" required autocomplete="new-password">
+        </label>
+        <label>تأكيد كلمة المرور
+          <input id="setupPass2" type="password" class="input" dir="ltr" minlength="10" required autocomplete="new-password">
+        </label>
+        <button type="submit" id="btnSetup" class="btn btn--amber btn--xl btn--full">حفظ وكمل</button>
+      </form>
       <a href="index.html" class="gate__back">→ العودة للموقع</a>
     </div>
   </section>
@@ -98,8 +125,8 @@
             <small>اسحب نقاط النصوص ومنطقة الصورة لتعديل مواضعها</small>
             <div class="admin-canvas-wrap"><canvas id="adminCanvas" width="520" height="520"></canvas></div>
             <div class="admin-preview-legend">
-              <span><i style="background:rgba(94,59,255,.45);border:1px dashed #5E3BFF"></i> منطقة الصورة</span>
-              <span><i style="background:#FF8A00"></i> النصوص</span>
+              <span><i class="legend-dot legend-dot--photo"></i> منطقة الصورة</span>
+              <span><i class="legend-dot legend-dot--text"></i> النصوص</span>
             </div>
           </div>
 
@@ -128,7 +155,7 @@
             </div>
             <small>منطقة الصورة الشخصية داخل الإطار — يمكنك سحبها في المعاينة</small>
             <label style="margin-top:12px">ألوان النصوص المتاحة للزائر (مفصولة بفاصلة)
-              <input type="text" id="fColors" class="input" placeholder="#FFFFFF, #FBAE42" dir="ltr">
+              <input type="text" id="fColors" class="input" placeholder="#EFE9DC, #E9B75C" dir="ltr">
             </label>
           </div>
 
@@ -287,12 +314,12 @@
 
   <div id="toastContainer" class="toast-wrap" aria-live="polite"></div>
 
-  <script src="js/vendor/dompurify.min.js?v=1.0.6"></script>
+  <script src="js/vendor/dompurify.min.js?v=2.0.1"></script>
   <script>if (!window.DOMPurify) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"><\/script>');</script>
-  <script src="js/config.js?v=1.0.6"></script>
-  <script src="js/api.js?v=1.0.6"></script>
-  <script src="js/app.js?v=1.0.6"></script>
-  <script src="js/importers.js?v=1.0.6"></script>
-  <script src="js/admin.js?v=1.0.6"></script>
+  <script src="js/config.js?v=2.0.1"></script>
+  <script src="js/api.js?v=2.0.1"></script>
+  <script src="js/app.js?v=2.0.1"></script>
+  <script src="js/importers.js?v=2.0.1"></script>
+  <script src="js/admin.js?v=2.0.1"></script>
 </body>
 </html>
