@@ -9,7 +9,9 @@
 - **PWA:** يثبَّت على الهاتف ويعمل أوفلاين بعد أول زيارة (الواجهة + المحرر). الإدارة تحتاج إنترنت.
 
 ## الإعداد
-اتبع **[SETUP-AR.md](SETUP-AR.md)** (Cloudflare Pages + D1 + Backblaze B2، كله مجاني وبدون كارت).
+اتبع **[SETUP-AR.md](SETUP-AR.md)** (Cloudflare Pages + D1، والصور في الريبو نفسه، كله مجاني وبدون كارت).
+الصور بتتحفظ في `assets/uploads/` عن طريق توكن جيت هاب، ولو احتجت لاحقًا تنقلها لتخزين خارجي
+غيّر `STORAGE_DRIVER` لـ`b2` بس.
 بدون إعداد: الموقع العام يعمل من `config/frames.json` واللوحة تعرض رسالة «تحتاج ربطاً بالخادم».
 
 ## البنية
@@ -21,7 +23,7 @@ js/     config.js (إعدادات الاتصال) · home.js (صورة الوا�
         · export.js · admin.js · importers.js (PSD/PSB/TIFF) · app.js
 js/vendor/   مكتبات محلية: fabric · supabase-js · DOMPurify · ag-psd · UTIF · pako
 functions/                                دوال Pages: /api/frames، /api/settings، /api/admin
-functions/_lib/                           auth (Cloudflare Access) · db (D1) · b2 · storage (محوّل التخزين)
+functions/_lib/                           auth (Cloudflare Access) · db (D1) · storage (محوّل: github أو b2) · b2
 schema.sql · seed.sql                     جداول D1 + الفريمين الأصليين
 wrangler.toml                             ربط D1 للتشغيل المحلي
 assets/brand/   اللوجو (mark / wordmark / icons)

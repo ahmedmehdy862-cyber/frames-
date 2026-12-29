@@ -44,7 +44,7 @@
     unauthorized: 'انتهت الجلسة، سجّل الدخول من جديد.',
     not_found: 'الحساب غير موجود.',
     unsupported_type: 'صيغة الملف غير مدعومة للرفع. المسموح: PNG أو SVG أو WEBP أو JPG (ملفات PSD/TIFF تُحوَّل تلقائياً إلى PNG).',
-    payload_too_large: 'حجم الصورة أكبر من الحد المسموح في التخزين (45MB). صدّرها بحجم أصغر ثم أعد المحاولة.',
+    payload_too_large: 'حجم الصورة أكبر من الحد المسموح. صغّرها أو حوّلها webp ثم أعد المحاولة.',
     managed_by_access: 'الحسابات تُدار من Cloudflare Access — أضف الإيميل في سياسة التطبيق بدل إنشاء حساب هنا.',
     unauthorized: 'انتهت الجلسة، أعد تحميل الصفحة لتسجيل الدخول من جديد.',
     db_not_configured: 'قاعدة البيانات (D1) غير مربوطة بالمشروع — اربطها من إعدادات Pages.',
@@ -63,6 +63,8 @@
   function errText(e) {
     const m = (e && e.message) || String(e || '');
     if (ERRORS[m]) return ERRORS[m];
+    const big = /^too_large_(\d+)$/.exec(m);
+    if (big) return 'حجم الصورة أكبر من الحد المسموح (' + big[1] + 'MB). صغّرها أو حوّلها webp.';
     if (/already.*registered|already been registered|exists/i.test(m)) return 'هذا البريد مسجّل مسبقاً.';
     if (/exceeded|too large|size/i.test(m)) return 'حجم الملف أكبر من المسموح.';
     return m || 'حدث خطأ غير متوقع.';
@@ -218,7 +220,7 @@
       info.textContent = 'صورة جديدة جاهزة للرفع: ' + pending.w + '×' + pending.h + ' • ' + pending.ext.toUpperCase() + ' • ' + Math.round(pending.size / 1024) + 'KB';
       show('btnFitCanvas', pending.w !== w || pending.h !== h);
     } else {
-      info.textContent = current && current.imagePath ? 'الصورة الحالية محفوظة على الخادم.' : 'لم تُرفع صورة بعد — PNG, SVG, WEBP, JPG حتى 20MB، وPSD/PSB/TIFF حتى 500MB (يُحوَّل تلقائياً إلى PNG عالي الجودة).';
+      info.textContent = current && current.imagePath ? 'الصورة الحالية محفوظة.' : 'لم تُرفع صورة بعد — PNG أو SVG أو WEBP أو JPG (webp أخف وأسرع)، وPSD/PSB/TIFF حتى 500MB (يُحوَّل تلقائياً إلى PNG).';
       show('btnFitCanvas', false);
     }
   }
@@ -740,6 +742,10 @@
   async function onFrameImagePicked(e) {
     const file = e.target.files[0]; if (!file) return;
     try {
+      const cap = await Api.capabilities().catch(() => null);
+      if (cap && cap.maxBytes && file.size > cap.maxBytes) {
+        throw new Error('too_large_' + Math.round(cap.maxBytes / 1048576));
+      }
       const prep = await prepareImage(file);
       if (!prep) { e.target.value = ''; return; }
       if (pending) URL.revokeObjectURL(pending.url);

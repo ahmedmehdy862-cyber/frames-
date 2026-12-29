@@ -1,7 +1,7 @@
 /* FRAMEO — storage adapter.
    One seam, two drivers:
-     STORAGE_DRIVER=b2      images in a Backblaze B2 bucket (default)
-     STORAGE_DRIVER=github  images committed into this repo under assets/uploads/
+     STORAGE_DRIVER=github  images committed into this repo under assets/uploads/ (default)
+     STORAGE_DRIVER=b2      images in a Backblaze B2 bucket (the upgrade path)
    Nothing above this file knows which one is in use. */
 import * as b2 from './b2.js';
 
@@ -9,7 +9,7 @@ const MIME = {
   png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg'
 };
 
-export const driverName = (env) => String(env.STORAGE_DRIVER || 'b2').toLowerCase();
+export const driverName = (env) => String(env.STORAGE_DRIVER || 'github').toLowerCase();
 
 export function capabilities(env) {
   const d = driverName(env);
@@ -17,6 +17,7 @@ export function capabilities(env) {
     driver: d,
     /* the browser sends base64 only for the github driver, because a Worker has 10ms of CPU */
     encoding: d === 'github' ? 'base64' : 'binary',
+    /* the github driver commits the image into the repo, so keep it small */
     maxBytes: d === 'github' ? 5 * 1024 * 1024 : 20 * 1024 * 1024,
     allowed: Object.keys(MIME)
   };

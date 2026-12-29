@@ -28,23 +28,15 @@
    - **Variable name**: `DB`
    - **D1 database**: `frameo`
 
-## 3) Backblaze B2 (الصور)
+## 3) توكن جيت هاب (الصور بتتحفظ في الريبو)
 
-1. `backblaze.com` ← **My Account** ← **B2 Cloud Storage** ← **Buckets** ← **Create a Bucket**:
-   - **Bucket Name**: `frameo-frames`
-   - **Files in Bucket are**: **Public**
-2. من صفحة الـbucket خد **Bucket ID** (شكلها `xxxxxxxxxxxxxxxxxxxxxxxx`).
-3. **App Keys** ← **Add a New Application Key**:
-   - الاسم: `frameo-pages`
-   - **Allow access to Bucket(s)**: `frameo-frames` بس
-   - الصلاحيات: **Read and Write**
-   - خد **keyID** و **applicationKey** (الـ applicationKey بيظهر مرة واحدة بس).
-4. **قاعدة CORS** (بدونها الصور مش هتظهر في المحرر أصلاً، لأن الكانفس بيطلبها بـcrossOrigin):
-   من جهاز فيه B2 CLI:
-   ```bash
-   b2 bucket update --cors-rules '[{"corsRuleName":"frameo","allowedOrigins":["https://YOUR-PROJECT.pages.dev"],"allowedOperations":["b2_download_file_by_name","b2_download_file_by_id"],"allowedHeaders":["*"],"exposeHeaders":["Content-Length","X-Bz-Content-Sha1"],"maxAgeSeconds":3600}]' frameo-frames allPublic
-   ```
-   غيّر `YOUR-PROJECT` باسم مشروعك. لو حابب، سيب مفتاح B2 في الـvault وأنا أنفذها.
+الصور بتتحفظ جوه الريبو نفسه تحت `assets/uploads/`، وكل رفع من اللوحة بيبقى commit.
+يعني مفيش bucket، مفيش نطاق تاني للصور، ومفيش CORS خالص.
+
+1. `github.com` ← صورتك ← **Settings** ← **Developer settings** ← **Personal access tokens** ← **Fine-grained tokens** ← **Generate new token**.
+2. **Repository access**: **Only select repositories** ← `frames-` بس.
+3. **Permissions** ← **Repository permissions** ← **Contents** = **Read and write**.
+4. **Generate token** وانسخه (بيظهر مرة واحدة بس).
 
 ## 4) متغيرات مشروع Pages
 
@@ -52,12 +44,10 @@
 
 | الاسم | القيمة |
 |---|---|
-| `STORAGE_DRIVER` | `b2` |
-| `B2_KEY_ID` | keyID من Backblaze |
-| `B2_APP_KEY` | applicationKey من Backblaze (خليه **Secret**) |
-| `B2_BUCKET_ID` | Bucket ID |
-| `B2_BUCKET_NAME` | `frameo-frames` |
-| `B2_PUBLIC_BASE` | `https://f00X.backblazeb2.com/file/frameo-frames` (خد الرقم من صفحة الـbucket) |
+| `STORAGE_DRIVER` | `github` |
+| `GITHUB_TOKEN` | التوكن من الخطوة ٣ (خليه **Secret**) |
+| `GITHUB_REPO` | `ahmedmehdy862-cyber/frames-` |
+| `GITHUB_BRANCH` | `main` |
 | `OWNER_EMAIL` | إيميلك (بيتحدد بيه دور owner في اللوحة) |
 
 ## 5) Cloudflare Access (دخول اللوحة)
@@ -85,9 +75,13 @@
 - **الأسرار** عمرها ما تدخل الريبو. كلها متغيرات مشفّرة على Pages.
 - **النسخ الاحتياطي**: D1 فيه Time Travel لـ7 أيام على الخطة المجانية
   (`npx wrangler d1 time-travel restore`). والصور نفسها في B2.
-- **تبديل التخزين لاحقًا**: لو حبيت الصور تتحفظ في الريبو بدل B2، غيّر
-  `STORAGE_DRIVER` لـ`github` وضيف `GITHUB_TOKEN` و`GITHUB_REPO` — مفيش أي كود هيتغير.
+- **الترقية لاحقًا**: لو الريبو كبر وبقى تقيل، الصور تتنقل لـBackblaze B2 من غير أي
+  تغيير في الكود: غيّر `STORAGE_DRIVER` لـ`b2` وضيف `B2_KEY_ID` و`B2_APP_KEY` و
+  `B2_BUCKET_ID` و`B2_BUCKET_NAME` و`B2_PUBLIC_BASE`. (B2: 10 جيجا مجانًا، وتحميل مجاني
+  لحد 3 أضعاف المخزّن، وبدون كارت. لازم قاعدة CORS واحدة على الـbucket وإلا الصور مش هتظهر.)
+- **حد الصورة في وضع الريبو 5 ميجا**، و20 ميجا في وضع B2. حوّل لـwebp وهتكون 100–400 كيلو عادةً.
 - **الحسابات**: مفيش حسابات في الموقع. الإضافة والحذف في سياسة Access نفسها.
 - **الحدود المجانية**: D1 (5 جيجا، 5 مليون قراءة/يوم، 100 ألف كتابة/يوم)،
   Pages (طلبات الملفات الثابتة غير محدودة، 500 بناء/شهر، 20 ألف ملف، 25 ميجا للملف)،
-  B2 (10 جيجا، تحميل مجاني لحد 3 أضعاف المخزّن).
+  والريبو على جيت هاب بيوصّوا إنه يفضل تحت 1 جيجا (الفريم webp بياخد 100–400 كيلو،
+  يعني آلاف الفريمات).
