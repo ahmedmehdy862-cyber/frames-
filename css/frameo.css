@@ -1,40 +1,41 @@
 /* ==========================================================================
    FRAMEO — Brand & Motion System (RTL-first)
    يُحمَّل بعد style.css/editor.css في المحرر، ووحده في الصفحة الرئيسية وحول.
-   الألوان: SEAL — زمردي للحركة، نحاسي للاحتفال، وأسطح هادئة
+   الألوان: INK & CLAY — طوبي للحركة، وأسطح حبر هادئة
    ========================================================================== */
 
 @import url('fonts.css');
 
 :root {
-  /* SEAL — dark. Brand green is for actions only; brass is the celebratory and
-     category mark. The palette sheet has no gradients: the two gradient tokens
-     are flat fills, and depth comes from surface to surface-2, never from brand. */
-  --fx-bg: #0C1512;
-  --fx-bg-2: #131F1A;
-  --fx-surface: #131F1A;
-  --fx-surface-2: #1A2A23;
-  --fx-line: #26362E;
-  --fx-line-strong: #37493F;
-  --fx-text: #EFE9DC;
-  --fx-muted: #A9B3A9;
+  /* INK & CLAY — dark. Brand terracotta is for actions only; the category hues
+     are the frame chips. The palette sheet has no gradients and no separate
+     accent: the two gradient tokens are flat brand fills, and anything that
+     wanted a second colour uses the brand. Depth comes from surface to surface-2. */
+  --fx-bg: #101114;
+  --fx-bg-2: #191A1F;
+  --fx-surface: #191A1F;
+  --fx-surface-2: #23242B;
+  --fx-line: #2E2F37;
+  --fx-line-strong: #3D3E47;
+  --fx-text: #F4F0E8;
+  --fx-muted: #B9B4AA;
 
-  --fx-brand: #34C08F;
-  --fx-on-brand: #08130E;
-  --fx-accent: #E9B75C;
-  --fx-cat-1: #E9B75C;
-  --fx-cat-2: #8FB6DE;
-  --fx-cat-3: #D79AAE;
-  --fx-cat-4: #9FB98A;
+  --fx-brand: #E4693B;
+  --fx-on-brand: #170E0A;
+  --fx-accent: var(--fx-brand);
+  --fx-cat-1: #7C89E8;
+  --fx-cat-2: #56B08C;
+  --fx-cat-3: #D97BA0;
+  --fx-cat-4: #D9A441;
 
   /* legacy names kept: several hundred rules already read them */
-  --fx-violet: var(--fx-brand);
-  --fx-pink: var(--fx-accent);
+  --fx-violet: var(--fx-cat-1);
+  --fx-pink: var(--fx-brand);
   --fx-orange: var(--fx-cat-3);
-  --fx-yellow: var(--fx-accent);
+  --fx-yellow: var(--fx-cat-4);
 
   --fx-grad: var(--fx-brand);
-  --fx-grad-wide: var(--fx-accent);
+  --fx-grad-wide: var(--fx-brand);
 
   --fx-font: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --fx-font-latin: 'Poppins', 'Cairo', sans-serif;
@@ -281,7 +282,7 @@ body.fx {
 .fx-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(380px circle at var(--mx) var(--my), rgba(255, 45, 122, .16), rgba(94, 59, 255, .08) 40%, transparent 65%); opacity: 0; transition: opacity .35s; pointer-events: none; }
 .fx-card:hover { transform: translateY(-8px); border-color: rgba(255, 255, 255, .24); }
 .fx-card:hover::before { opacity: 1; }
-.fx-card__icon { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; margin-bottom: 20px; color: #fff; background: var(--fx-grad); box-shadow: 0 10px 28px rgba(255, 45, 122, .3); transition: transform .5s var(--fx-ease-spring); }
+.fx-card__icon { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; margin-bottom: 20px; color: var(--fx-on-brand); background: var(--fx-grad); box-shadow: 0 10px 28px rgba(228, 105, 59, .28); transition: transform .5s var(--fx-ease-spring); }
 .fx-card:hover .fx-card__icon { transform: rotate(-8deg) scale(1.1); }
 .fx-card:nth-child(even) .fx-card__icon { background: linear-gradient(135deg, #ff8a00, #ff2d7a); }
 .fx-card h3 { font-size: 1.2rem; margin-bottom: 10px; }
