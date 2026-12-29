@@ -729,7 +729,7 @@
 
 /* ---------- عجلة الألوان والهيكس ---------- */
 .color-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.color-wheel { width: 44px; height: 44px; padding: 0; border: 1px solid var(--fx-line, #2E2F37); border-radius: 12px; background: none; cursor: pointer; }
+.color-wheel { flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 1px solid var(--fx-line, #2E2F37); border-radius: 12px; background: none; cursor: pointer; }
 .color-wheel:disabled { opacity: .5; cursor: not-allowed; }
 .color-wheel::-webkit-color-swatch-wrapper { padding: 0; }
 .color-wheel::-webkit-color-swatch { border: 0; border-radius: 10px; }
