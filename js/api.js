@@ -110,6 +110,17 @@ const Api = (() => {
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
         w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
       })).filter(s => s.id && s.image) : [],
+      locks: (function () {
+        const out = {};
+        const src = c.locks && typeof c.locks === 'object' ? c.locks : {};
+        Object.entries(src).forEach(([k, v]) => {
+          if (!/^[A-Za-z0-9_-]{1,40}$/.test(k) || !v || typeof v !== 'object') return;
+          const l = {};
+          ['size', 'font', 'color', 'position'].forEach(f => { if (v[f]) l[f] = true; });
+          if (Object.keys(l).length) out[k] = l;
+        });
+        return out;
+      })(),
       layerOrder: Array.isArray(c.layerOrder) ? c.layerOrder.map(String) : undefined,
       layerHidden: Array.isArray(c.layerHidden) ? c.layerHidden.map(String) : undefined,
       layerLocked: Array.isArray(c.layerLocked) ? c.layerLocked.map(String) : undefined
@@ -132,7 +143,8 @@ const Api = (() => {
         stickers: (f.stickers || []).map(s => ({ id: s.id, name: s.name, image: s.imagePath, x: s.x, y: s.y, w: s.w, h: s.h })),
         layerOrder: f.layerOrder,
         layerHidden: f.layerHidden || [],
-        layerLocked: f.layerLocked || []
+        layerLocked: f.layerLocked || [],
+        locks: f.locks || {}
       }
     };
   }
