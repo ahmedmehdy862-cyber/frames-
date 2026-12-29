@@ -1264,7 +1264,7 @@
   }
 
   async function createShare(ev) {
-    ev.preventDefault();
+    if (ev && ev.preventDefault) ev.preventDefault();
     if (!current || isDraft) return;
     const btn = $('btnCreateShare'); btn.disabled = true;
     try {
@@ -1279,7 +1279,7 @@
       $('shareUrl').value = out.url;
       $('shareNew').hidden = false;
       toast('الرابط اتعمل — انسخه دلوقتي', 'success', 6000);
-      $('shareForm').reset();
+      ['shLabel','shMax'].forEach(id => { if ($(id)) $(id).value = ''; });
       $('shDays').value = 30; $('shDownload').checked = true;
       await loadShares();
     } catch (e) { toast(errText(e), 'error'); }
@@ -1451,7 +1451,7 @@
     $('btnCloseSettings').addEventListener('click', () => { $('settingsModal').hidden = true; });
     $('btnSavePass').addEventListener('click', saveMyPassword);
     $('accountForm').addEventListener('submit', createAccount);
-    if ($('shareForm')) $('shareForm').addEventListener('submit', createShare);
+    if ($('btnCreateShare')) $('btnCreateShare').addEventListener('click', createShare);
     if ($('btnCopyShare')) $('btnCopyShare').addEventListener('click', () => copyText($('shareUrl').value));
     $('btnGenPass').addEventListener('click', () => { $('accPass').value = genPassword(); $('accPass').type = 'text'; });
     $('btnHeroOpen').addEventListener('click', openHero);

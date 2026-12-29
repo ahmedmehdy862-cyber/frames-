@@ -245,7 +245,7 @@
           <div class="admin-card" id="shareCard" hidden>
             <h3 class="admin-card__title">روابط المشاركة</h3>
             <p class="admin-hint" id="shareState"></p>
-            <form id="shareForm" autocomplete="off">
+            <div id="shareForm">
               <div class="admin-grid2">
                 <label>اسم الرابط (للتمييز)<input id="shLabel" class="input" maxlength="80" placeholder="مثلاً: دفعة يناير"></label>
                 <label>الصلاحية بالأيام<input id="shDays" type="number" min="1" max="3650" value="30" class="input"></label>
@@ -257,8 +257,8 @@
                   <label class="check"><input id="shDownload" type="checkbox" checked> يسمح بتحميل الصورة</label>
                 </div>
               </div>
-              <button id="btnCreateShare" type="submit" class="btn btn--amber">إنشاء رابط</button>
-            </form>
+              <button id="btnCreateShare" type="button" class="btn btn--amber">إنشاء رابط</button>
+            </div>
             <div id="shareNew" class="share-new" hidden>
               <p>الرابط جاهز — انسخه دلوقتي، مش هيظهر تاني:</p>
               <div class="row-gap"><input id="shareUrl" class="input" dir="ltr" readonly><button id="btnCopyShare" type="button" class="btn btn--ghost btn--sm">نسخ</button></div>
