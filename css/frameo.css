@@ -195,10 +195,10 @@ body.fx {
   background-image: radial-gradient(rgba(255,255,255,.14) 1px, transparent 1.2px); background-size: 28px 28px;
   -webkit-mask: radial-gradient(70% 70% at 50% 40%, #000, transparent); mask: radial-gradient(70% 70% at 50% 40%, #000, transparent);
 }
-.fx-blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .55; will-change: transform; }
-.fx-blob--1 { width: 520px; height: 520px; background: var(--fx-cat-4); inset: -12% auto auto -8%; animation: fxDrift 18s ease-in-out infinite; }
-.fx-blob--2 { width: 460px; height: 460px; background: var(--fx-pink); inset: auto auto -14% 30%; opacity: .38; animation: fxDrift 22s ease-in-out -6s infinite reverse; }
-.fx-blob--3 { width: 380px; height: 380px; background: var(--fx-orange); inset: 14% -6% auto auto; opacity: .3; animation: fxDrift 26s ease-in-out -12s infinite; }
+.fx-blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .22; will-change: transform; }
+.fx-blob--1 { width: 520px; height: 520px; background: var(--fx-brand); inset: -12% auto auto -8%; animation: fxDrift 18s ease-in-out infinite; }
+.fx-blob--2 { width: 460px; height: 460px; background: var(--fx-brand); inset: auto auto -14% 30%; opacity: .16; animation: fxDrift 22s ease-in-out -6s infinite reverse; }
+.fx-blob--3 { width: 380px; height: 380px; background: var(--fx-cat-3); inset: 14% -6% auto auto; opacity: .14; animation: fxDrift 26s ease-in-out -12s infinite; }
 
 .fx-hero__grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
 
