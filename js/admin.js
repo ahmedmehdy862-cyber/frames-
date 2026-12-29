@@ -54,7 +54,7 @@
     github_not_configured: 'توكن جيت هاب غير مضبوط في متغيرات المشروع.',
     empty_file: 'الملف فارغ — أعد اختيار الصورة.',
     not_found: 'الفريم غير موجود — حُذف من مكان آخر؟',
-    invalid_access_key: 'الفريم الخاص يحتاج مفتاحًا من 16 حرفًا على الأقل.',
+    weak_unlisted_id: 'الفريم غير المُدرج محتاج معرّف طويل (16 حرف على الأقل) — اضغط «توليد معرّف عشوائي».',
     invalid_id: 'المعرّف (id): حروف إنجليزية صغيرة وأرقام وشرطة فقط (2–63 حرفًا).',
     invalid_name: 'اسم الفريم مطلوب (حتى 120 حرفًا).',
     config_too_large: 'إعدادات الفريم كبيرة جدًا.',
@@ -200,7 +200,6 @@
     selectedLayer = null;
     if ($('layerInspector')) $('layerInspector').hidden = true;
     document.querySelectorAll('input[name="vis"]').forEach(r => { r.checked = r.value === (f.visibility || 'public'); });
-    $('fKey').value = f.accessKey || '';
     updateVisUI(); updateImageInfo();
     renderTexts(f.text || {});
     renderStickers(f.stickers || []);
@@ -225,25 +224,32 @@
     }
   }
 
-  function genKey() { return Api.genKey(); }
+  function randomId() {
+    const b = new Uint8Array(12);
+    crypto.getRandomValues(b);
+    return 'f-' + [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
 
-  function updateVisUI() {
+  function updateVisUI(auto) {
     const vis = (document.querySelector('input[name="vis"]:checked') || {}).value;
     show('privateBox', vis === 'private');
-    if (vis === 'private' && !$('fKey').value) $('fKey').value = genKey();
+    if (auto && vis === 'private' && $('fId').value.trim().length < 16) {
+      $('fId').value = randomId();
+      toast('اتولّد معرّف عشوائي للرابط — غيّره لو حابب.', 'info', 5000);
+    }
   }
 
   function frameLink(f) {
     const u = new URL('editor.html', location.href);
     u.search = '';
     u.searchParams.set('frame', f.id);
-    if (f.visibility === 'private' && f.accessKey) u.searchParams.set('key', f.accessKey);
     return u.toString();
   }
   function updateLinks() {
     const f = collectForm(); if (!f) return;
     const link = frameLink(f);
     $('publicLink').textContent = link; $('privateLink').textContent = link;
+    if ($('fSecretId')) $('fSecretId').value = f.id;
     show('publicLinkBox', f.visibility === 'public');
   }
   function copyText(t) {
@@ -552,7 +558,6 @@
       id: $('fId').value.trim().replace(/\s+/g, '-').toLowerCase(),
       name: $('fName').value.trim(),
       visibility: vis,
-      accessKey: vis === 'private' ? $('fKey').value.trim() : null,
       imagePath: current.imagePath || '',
       image: pending ? pending.url : current.image || '',
       canvasWidth: +$('fW').value || 2500,
@@ -794,7 +799,6 @@
         f.image = (current && current.image) || oldPath;
         f.fileId = (current && current.fileId) || null;
       }
-      if (f.visibility === 'private' && (!f.accessKey || f.accessKey.length < 16)) f.accessKey = genKey();
       if (isDraft) await Api.insertFrame(f); else await Api.updateFrame(previous.id, f);
     } catch (err) {
       if (newPath) Api.removeImages([newPath]).catch(() => { });
@@ -823,7 +827,9 @@
       const src = frames.find(x => x.id === current.id);
       const copy = JSON.parse(JSON.stringify(src));
       let id = src.id + '-copy', n = 2; while (frames.some(x => x.id === id)) id = src.id + '-copy' + n++;
-      copy.id = id; copy.name = src.name + ' (نسخة)'; copy.visibility = 'private'; copy.accessKey = genKey();
+      copy.id = id; copy.name = src.name + ' (نسخة)';
+      copy.visibility = 'private';
+      copy.id = randomId();
       const cp = async p => { const np = await Api.copyImage(p); copies.push(np); return np; };
       const setImg = (target, path) => { target.imagePath = path; target.image = Api.imageUrl(path); target.fileId = Api.fileIdFor(path); };
       setImg(copy, await cp(src.imagePath));
@@ -851,7 +857,7 @@
     if (dirty && !confirm('لديك تعديلات غير محفوظة. تجاهلها وإنشاء إطار جديد؟')) return;
     const id = 'frame-' + Date.now().toString(36).slice(-5);
     current = {
-      id, name: 'إطار جديد', visibility: 'public', accessKey: null, imagePath: '', image: '',
+      id, name: 'إطار جديد', visibility: 'public', imagePath: '', image: '',
       canvasWidth: 2500, canvasHeight: 2500, photoArea: { x: 877, y: 881, width: 748, height: 748 },
       textColors: ['#FFFFFF', '#FBAE42'],
       text: { name: { x: 1250, y: 1873, fontSize: 72, fontWeight: 'bold', color: '#FFFFFF', align: 'center', label: 'الاسم', placeholder: 'أدخل اسمك' } },
@@ -1016,11 +1022,11 @@
     $('btnPreviewEditor').addEventListener('click', () => { const f = collectForm(); if (f) window.open(frameLink(f), '_blank', 'noopener'); });
     $('fImageFile').addEventListener('change', onFrameImagePicked);
     $('btnFitCanvas').addEventListener('click', () => { if (pending) { $('fW').value = pending.w; $('fH').value = pending.h; markDirty(); updateImageInfo(); drawPreview(); updateLinks(); } });
-    document.querySelectorAll('input[name="vis"]').forEach(r => r.addEventListener('change', () => { markDirty(); updateVisUI(); updateLinks(); }));
-    $('btnGenKey').addEventListener('click', () => { $('fKey').value = genKey(); markDirty(); updateLinks(); });
+    document.querySelectorAll('input[name="vis"]').forEach(r => r.addEventListener('change', () => { markDirty(); updateVisUI(true); updateLinks(); }));
+    $('btnGenId').addEventListener('click', () => { $('fId').value = randomId(); markDirty(); updateLinks(); });
     $('btnCopyPrivate').addEventListener('click', () => copyText($('privateLink').textContent));
     $('btnCopyPublic').addEventListener('click', () => copyText($('publicLink').textContent));
-    ['fName', 'fId', 'fW', 'fH', 'pX', 'pY', 'pW', 'pH', 'fColors', 'fKey'].forEach(id => {
+    ['fName', 'fId', 'fW', 'fH', 'pX', 'pY', 'pW', 'pH', 'fColors'].forEach(id => {
       $(id).addEventListener('input', () => { markDirty(); if (id === 'fW' || id === 'fH') updateImageInfo(); drawPreview(); updateLinks(); });
     });
     $('btnAddText').addEventListener('click', () => {

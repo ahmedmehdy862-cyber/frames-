@@ -136,17 +136,17 @@
             <h3 class="admin-card__title">النشر والخصوصية</h3>
             <div class="visibility-row">
               <label class="radio"><input type="radio" name="vis" value="public" checked> 🌍 عام — يظهر لكل الزوار في المحرر</label>
-              <label class="radio"><input type="radio" name="vis" value="private"> 🔒 خاص — لا يظهر في القوائم، ويُفتح برابطه السري فقط</label>
+              <label class="radio"><input type="radio" name="vis" value="private"> 🔗 غير مُدرج — مش بيظهر في أي قائمة، وبيتفتح بالرابط العشوائي بس</label>
             </div>
             <div id="privateBox" class="private-box" hidden>
-              <label>مفتاح الوصول (Access Key)
+              <label>المعرّف في الرابط
                 <div class="row-gap">
-                  <input type="text" id="fKey" class="input" dir="ltr" readonly>
-                  <button type="button" id="btnGenKey" class="btn btn--ghost btn--sm">توليد جديد</button>
+                  <input type="text" id="fSecretId" class="input" dir="ltr" readonly>
+                  <button type="button" id="btnGenId" class="btn btn--ghost btn--sm">توليد معرّف عشوائي</button>
                 </div>
               </label>
-              <small>تغيير المفتاح يُبطل الرابط القديم فور الحفظ.</small>
-              <strong>الرابط الخاص:</strong>
+              <small>الفريم غير المُدرج مش بيظهر في أي قائمة. الوصول ليه بالرابط اللي فيه المعرّف ده بس، عشان كده لازم يبقى عشوائي وطويل (16 حرف على الأقل). لو غيّرته، الروابط القديمة تبطُل.</small>
+              <strong>الرابط:</strong>
               <div id="privateLink" class="link-box" dir="ltr"></div>
               <button type="button" id="btnCopyPrivate" class="btn btn--sm btn--amber">نسخ الرابط</button>
             </div>

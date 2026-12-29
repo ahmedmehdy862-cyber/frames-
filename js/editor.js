@@ -630,8 +630,8 @@ const Editor = (() => {
     let initial = requestedId ? (visible.find(f => f.id === requestedId) || null) : null;
     if (requestedId && !initial) {
       App.showToast(
-        FramesManager.wasPrivateDenied() || params.get('key')
-          ? 'هذا الإطار خاص أو المفتاح غير صحيح — تحتاج الرابط الصحيح من الإدارة'
+        FramesManager.wasPrivateDenied()
+          ? 'هذا الإطار غير موجود — تحتاج الرابط الصحيح'
           : 'هذا الإطار غير متاح',
         'error', 6000);
     }

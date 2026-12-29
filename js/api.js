@@ -89,7 +89,6 @@ const Api = (() => {
       id: row.id,
       name: row.name,
       visibility: row.visibility,
-      accessKey: row.access_key || null,
       sortOrder: row.sort_order || 0,
       imagePath: row.image_path,
       image: row.image || imageUrl(row.image_path),
@@ -123,7 +122,6 @@ const Api = (() => {
       id: f.id,
       name: f.name,
       visibility: f.visibility,
-      accessKey: f.visibility === 'private' ? f.accessKey : null,
       imagePath: f.imagePath,
       image: f.image,
       fileId: f.fileId || null,
@@ -145,12 +143,13 @@ const Api = (() => {
     return (data.frames || []).map(toFrame);
   }
 
-  async function getPrivate(id, key) {
+  /* إطار واحد بمعرّفه — الفريمات غير المُدرجة مش في القائمة، فالرابط هو الوسيلة الوحيدة */
+  async function getFrame(id) {
     try {
-      const data = await req('/api/frames/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(key), { timeout: PUBLIC_TIMEOUT });
+      const data = await req('/api/frames/' + encodeURIComponent(id), { timeout: PUBLIC_TIMEOUT });
       return data.frame ? toFrame(data.frame) : null;
     } catch (e) {
-      if (e.status === 403 || e.status === 404) return null;
+      if (e.status === 404) return null;
       throw e;
     }
   }
@@ -276,7 +275,7 @@ const Api = (() => {
 
   return {
     configured, imageUrl, fileIdFor, genKey, toFrame,
-    listPublic, getPrivate,
+    listPublic, getFrame,
     getProfile,
     listAll, insertFrame, updateFrame, deleteFrame,
     uploadImage, copyImage, removeImages, capabilities,

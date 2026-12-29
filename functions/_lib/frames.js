@@ -29,7 +29,6 @@ export const toPublic = (r, env) => {
 
 export const toAdmin = (r, env) => ({
   ...toPublic(r, env),
-  access_key: r.access_key || null,
   file_id: r.file_id || null,
   created_at: r.created_at
 });
@@ -43,9 +42,8 @@ export function validateFrame(f) {
   const name = String(f.name || '').trim();
   if (!name || name.length > 120) return 'invalid_name';
   if (f.visibility !== 'public' && f.visibility !== 'private') return 'invalid_visibility';
-  if (f.visibility === 'private') {
-    if (!f.accessKey || String(f.accessKey).length < 16) return 'invalid_access_key';
-  }
+  /* unlisted frames are found only by their link, so the id is the secret */
+  if (f.visibility === 'private' && String(f.id || '').length < 16) return 'weak_unlisted_id';
   if (!f.imagePath || String(f.imagePath).length > 300) return 'invalid_image';
   if (!f.image || String(f.image).length > 600) return 'invalid_image_url';
   const cfg = JSON.stringify(f.config || {});

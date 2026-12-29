@@ -22,7 +22,7 @@ const FramesManager = (() => {
     const list = await resp.json();
     return (Array.isArray(list) ? list : [])
       .filter(f => !f.visibility || f.visibility === 'public')
-      .map(f => ({ ...f, visibility: 'public', accessKey: null }));
+      .map(f => ({ ...f, visibility: 'public' }));
   }
 
   async function loadFrames() {
@@ -38,12 +38,12 @@ const FramesManager = (() => {
       try { framesData = await loadStatic(); } catch (e2) { framesData = []; }
     }
 
-    // 2) فريم خاص مطلوب برابطه؟
+    // 2) فريم مطلوب برابطه؟ لو مش في القائمة يبقى غير مُدرج، ونجيبه بمعرّفه
     const p = params();
-    const fid = p.get('frame'), key = p.get('key');
-    if (fid && key && Api.configured) {
+    const fid = p.get('frame');
+    if (fid && Api.configured && !framesData.some(f => f.id === fid)) {
       try {
-        privateFrame = await Api.getPrivate(fid, key);
+        privateFrame = await Api.getFrame(fid);
         if (!privateFrame) privateDenied = true;
       } catch (e) { privateDenied = true; }
     }

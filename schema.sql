@@ -10,8 +10,6 @@ create table if not exists frames (
   id          text primary key,
   name        text not null,
   visibility  text not null default 'public' check (visibility in ('public', 'private')),
-  -- access key for private frames only; never returned by the public endpoint
-  access_key  text,
   -- key inside the storage driver (b2: "frames/<uuid>.webp", seed: "assets/frames/x.webp")
   image_path  text not null,
   -- the URL the browser uses for the image
