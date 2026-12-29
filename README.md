@@ -9,8 +9,8 @@
 - **PWA:** يثبَّت على الهاتف ويعمل أوفلاين بعد أول زيارة (الواجهة + المحرر). الإدارة تحتاج إنترنت.
 
 ## الإعداد
-اتبع **[SETUP-AR.md](SETUP-AR.md)** (Supabase مجاني، حوالي 15 دقيقة). بدون إعداد: الموقع العام يعمل من `config/frames.json`
-واللوحة تعرض رسالة «تحتاج ربطاً بالخادم».
+اتبع **[SETUP-AR.md](SETUP-AR.md)** (Cloudflare Pages + D1 + Backblaze B2، كله مجاني وبدون كارت).
+بدون إعداد: الموقع العام يعمل من `config/frames.json` واللوحة تعرض رسالة «تحتاج ربطاً بالخادم».
 
 ## البنية
 ```
@@ -20,8 +20,10 @@ css/    frameo.css (الهوية + الموشن) · style.css, editor.css, respo
 js/     config.js (إعدادات الاتصال) · home.js (صورة الواجهة) · api.js (Supabase) · frames.js · editor.js
         · export.js · admin.js · importers.js (PSD/PSB/TIFF) · app.js
 js/vendor/   مكتبات محلية: fabric · supabase-js · DOMPurify · ag-psd · UTIF · pako
-supabase/schema.sql                       الجداول + RLS + التخزين + إعدادات الموقع
-supabase/functions/admin-users/index.ts   إدارة الحسابات (service_role على السيرفر فقط)
+functions/                                دوال Pages: /api/frames، /api/settings، /api/admin
+functions/_lib/                           auth (Cloudflare Access) · db (D1) · b2 · storage (محوّل التخزين)
+schema.sql · seed.sql                     جداول D1 + الفريمين الأصليين
+wrangler.toml                             ربط D1 للتشغيل المحلي
 assets/brand/   اللوجو (mark / wordmark / icons)
 config/frames.json   نسخة احتياطية عامة للفريمات الأصلية
 ```
@@ -34,8 +36,8 @@ config/frames.json   نسخة احتياطية عامة للفريمات الأ�
 - أي تحديث جديد للملفات يرفع رقم `VERSION` في `sw.js` ورقم `?v=` في صفحات HTML لإلغاء الكاش القديم فوراً.
 
 ## نموذج الأمان باختصار
-- الصلاحيات في **قاعدة البيانات (RLS)**: الزائر يقرأ العام فقط ولا يقدر يقرأ عمود `access_key`؛ الكتابة والرفع للإدارة النشطة فقط.
-- الفريم الخاص يُجلب عبر دالة `get_private_frame(id, key)` ولا يظهر في أي قائمة.
-- إنشاء/تعطيل/حذف الحسابات عبر Edge Function تتحقق أن المتصل `owner`.
-- SVG يُنظَّف بـ DOMPurify قبل الرفع، وتُفحص بصمة PNG/JPG/WEBP للتأكد أن المحتوى يطابق الامتداد.
-- مفتاح `anon` في `js/config.js` عام بطبيعته؛ **لا تضع `service_role` في الكود أبداً**.
+- **مفيش أي سر في المتصفح**: كل النداءات على `/api/...`، والمفاتيح في متغيرات مشفّرة على Cloudflare.
+- هوية الأدمن من **Cloudflare Access**، وكل طلب لـ`/api/admin/*` يتحقق من توقيع الـJWT على السيرفر.
+- الفريم الخاص بيتفتح من `/api/frames/:id?key=...` والمفتاح بيتقارن على السيرفر بمقارنة ثابتة الوقت، ومش بيرجع في أي قائمة.
+- الصور: SVG يُنظَّف بـ DOMPurify قبل الرفع، وتُفحص بصمة PNG/JPG/WEBP للتأكد أن المحتوى يطابق الامتداد.
+- الكتابة على D1 و B2 من الدوال بس؛ قاعدة البيانات والتخزين مش مكشوفين للمتصفح.

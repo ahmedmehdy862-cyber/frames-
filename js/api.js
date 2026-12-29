@@ -1,54 +1,68 @@
 /* ========================================
-   FRAMEO — طبقة الاتصال بالخادم (Supabase)
+   FRAMEO — طبقة الاتصال بالخادم (Cloudflare Pages + D1)
    - الزوار: قراءة الفريمات العامة فقط + فتح فريم خاص بمفتاحه
-   - الإدارة: تسجيل دخول حقيقي + إدارة الفريمات والصور والحسابات
-   كل الصلاحيات تُفرض في قاعدة البيانات (RLS) وليس في المتصفح.
+   - الإدارة: الهوية من Cloudflare Access، والدوال تتحقق منها على السيرفر
+   - مفيش أي مفتاح ولا سر في المتصفح
+   كل النداءات نسبية على نفس النطاق: /api/...
    ======================================== */
 'use strict';
 
 const Api = (() => {
-  const cfg = window.FRAMEO_CONFIG || {};
-  const BUCKET = 'frames';
-  const PUBLIC_COLS = 'id,name,visibility,image_path,config,sort_order,updated_at';
+  const configured = true;              // الخادم بقى جزء من الموقع نفسه
+  const DEFAULT_TIMEOUT = 15000;
+  const PUBLIC_TIMEOUT = 4000;          // القراءة العامة لازم ترجع بسرعة أو نرجع للملف الثابت
 
-  const configured = !!(
-    cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
-    /^https:\/\//.test(cfg.SUPABASE_URL) && !/YOUR_/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY)
-  );
-
-  let sb = null;
-  // جلسة غير محفوظة: تُطلب كلمة المرور في كل زيارة/إعادة تحميل
-  const AUTH_OPTS = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
-
-  // إزالة أي جلسة قديمة محفوظة من إصدارات سابقة (أمان إضافي)
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const k = localStorage.key(i);
-      if (k && /^sb-.*-auth-token/.test(k)) localStorage.removeItem(k);
-    }
-  } catch (e) { /* التخزين قد يكون معطّلاً */ }
-
-  function client() {
-    if (!configured) return null;
-    if (!sb) {
-      if (!window.supabase || !window.supabase.createClient) return null;
-      sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: AUTH_OPTS });
-    }
-    return sb;
-  }
-
-  /* ---------- helpers ---------- */
-  function imageUrl(path) {
-    if (!path) return '';
-    if (/^(https?:|data:|blob:|assets\/|\.\/|\/)/.test(path)) return path;
-    return cfg.SUPABASE_URL.replace(/\/$/, '') + '/storage/v1/object/public/' + BUCKET + '/' + encodeURI(path);
-  }
+  let caps = null;                      // إمكانيات التخزين (تُقرأ مرة واحدة)
+  const uploaded = new Map();           // path -> { url, fileId }
 
   const num = (v, d, min, max) => {
     v = Number(v);
     if (!isFinite(v)) return d;
     return Math.min(max, Math.max(min, v));
   };
+
+  async function req(path, opts = {}) {
+    const { method = 'GET', body, headers = {}, timeout = DEFAULT_TIMEOUT } = opts;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeout);
+    let res;
+    try {
+      res = await fetch(path, { method, body, headers, signal: ctl.signal, credentials: 'same-origin' });
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await res.text();
+    let data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+    if (!res.ok) {
+      const err = new Error((data && data.error) || ('http_' + res.status));
+      err.status = res.status;
+      throw err;
+    }
+    return data || {};
+  }
+
+  /* ---------- helpers ---------- */
+  function imageUrl(path) {
+    if (!path) return '';
+    const known = uploaded.get(path);
+    if (known && known.url) return known.url;
+    return path;                        // الخادم بيرجّع روابط كاملة أو مسارات نسبية جاهزة
+  }
+  function fileIdFor(path) {
+    const known = uploaded.get(path);
+    return (known && known.fileId) || null;
+  }
+  function remember(path, info) {
+    if (path && info) uploaded.set(path, info);
+    return path;
+  }
+
+  function genKey() {
+    const b = new Uint8Array(18);
+    crypto.getRandomValues(b);
+    return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
 
   // يحوّل صف قاعدة البيانات إلى الشكل الذي يفهمه المحرر
   function toFrame(row) {
@@ -78,7 +92,8 @@ const Api = (() => {
       accessKey: row.access_key || null,
       sortOrder: row.sort_order || 0,
       imagePath: row.image_path,
-      image: imageUrl(row.image_path),
+      image: row.image || imageUrl(row.image_path),
+      fileId: row.file_id || null,
       canvasWidth: W,
       canvasHeight: H,
       photoArea: {
@@ -92,7 +107,7 @@ const Api = (() => {
         id: String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40),
         name: String(s.name || s.id || '').slice(0, 60),
         imagePath: s.image || '',
-        image: imageUrl(s.image),
+        image: s.imageUrl || imageUrl(s.image),
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
         w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
       })).filter(s => s.id && s.image) : [],
@@ -102,15 +117,17 @@ const Api = (() => {
     };
   }
 
-  // يحوّل كائن الفريم (من نموذج الإدارة) إلى صف قاعدة بيانات
-  function toRow(f) {
-    const row = {
+  // يحوّل كائن الفريم إلى الحمولة التي تقبلها الدالة
+  function toPayload(f) {
+    return {
       id: f.id,
       name: f.name,
       visibility: f.visibility,
-      access_key: f.visibility === 'private' ? f.accessKey : null,
-      image_path: f.imagePath,
-      sort_order: f.sortOrder || 0,
+      accessKey: f.visibility === 'private' ? f.accessKey : null,
+      imagePath: f.imagePath,
+      image: f.image,
+      fileId: f.fileId || null,
+      sortOrder: f.sortOrder || 0,
       config: {
         canvasWidth: f.canvasWidth, canvasHeight: f.canvasHeight,
         photoArea: f.photoArea, textColors: f.textColors, text: f.text,
@@ -120,154 +137,149 @@ const Api = (() => {
         layerLocked: f.layerLocked || []
       }
     };
-    return row;
-  }
-
-  function genKey() {
-    const b = new Uint8Array(18);
-    crypto.getRandomValues(b);
-    return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
   /* ---------- الزوار ---------- */
   async function listPublic() {
-    const c = client();
-    if (!c) throw new Error('not_configured');
-    const { data, error } = await c.from('frames').select(PUBLIC_COLS)
-      .eq('visibility', 'public').order('sort_order').order('updated_at', { ascending: false });
-    if (error) throw error;
-    return (data || []).map(toFrame);
+    const data = await req('/api/frames', { timeout: PUBLIC_TIMEOUT });
+    return (data.frames || []).map(toFrame);
   }
 
   async function getPrivate(id, key) {
-    const c = client();
-    if (!c) throw new Error('not_configured');
-    const { data, error } = await c.rpc('get_private_frame', { p_id: id, p_key: key });
-    if (error) throw error;
-    const row = Array.isArray(data) ? data[0] : data;
-    return row ? toFrame(row) : null;
+    try {
+      const data = await req('/api/frames/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(key), { timeout: PUBLIC_TIMEOUT });
+      return data.frame ? toFrame(data.frame) : null;
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) return null;
+      throw e;
+    }
   }
 
-  /* ---------- الإدارة: الدخول ---------- */
-  async function signIn(email, password) {
-    const c = client();
-    if (!c) throw new Error('not_configured');
-    const { data, error } = await c.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    return data;
-  }
-  async function signOut() { const c = client(); if (c) await c.auth.signOut(); }
-  async function getSession() {
-    const c = client(); if (!c) return null;
-    const { data } = await c.auth.getSession();
-    return data ? data.session : null;
-  }
+  /* ---------- الهوية (Cloudflare Access) ---------- */
   async function getProfile() {
-    const c = client(); if (!c) return null;
-    const s = await getSession();
-    if (!s) return null;
-    const { data, error } = await c.from('profiles').select('id,email,display_name,role,active').eq('id', s.user.id).maybeSingle();
-    if (error) throw error;
-    return data && data.active ? data : null;
-  }
-  async function changeOwnPassword(pw) {
-    const c = client();
-    const { error } = await c.auth.updateUser({ password: pw });
-    if (error) throw error;
+    const data = await req('/api/admin/me', { timeout: 10000 });
+    return { id: data.email, email: data.email, display_name: data.display_name, role: data.role, active: true };
   }
 
   /* ---------- الإدارة: الفريمات ---------- */
   async function listAll() {
-    const c = client();
-    const { data, error } = await c.from('frames').select('*').order('sort_order').order('created_at', { ascending: false });
-    if (error) throw error;
-    return (data || []).map(toFrame);
+    const data = await req('/api/admin/frames');
+    return (data.frames || []).map(toFrame);
   }
   async function insertFrame(f) {
-    const { error } = await client().from('frames').insert(toRow(f));
-    if (error) throw error;
+    await req('/api/admin/frames', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ frame: toPayload(f) })
+    });
   }
   async function updateFrame(oldId, f) {
-    const { error } = await client().from('frames').update(toRow(f)).eq('id', oldId);
-    if (error) throw error;
+    await req('/api/admin/frames', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ frame: toPayload(f), previousId: oldId })
+    });
   }
   async function deleteFrame(id) {
-    const { error } = await client().from('frames').delete().eq('id', id);
-    if (error) throw error;
+    await req('/api/admin/frames/' + encodeURIComponent(id), { method: 'DELETE' });
   }
 
   /* ---------- الإدارة: الصور ---------- */
-  const MIME = { png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+  async function capabilities() {
+    if (!caps) caps = await req('/api/capabilities', { timeout: 8000 });
+    return caps;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || '').replace(/^data:[^,]*,/, ''));
+      fr.onerror = () => reject(new Error('read_failed'));
+      fr.readAsDataURL(blob);
+    });
+  }
+
   async function uploadImage(blob, ext) {
     ext = String(ext || '').toLowerCase().replace('jpeg', 'jpg');
-    if (!MIME[ext]) throw new Error('unsupported_type');
-    if (!blob || !blob.size) throw new Error('الملف فارغ — أعد اختيار الصورة.');
-    if (blob.size > 45 * 1024 * 1024) throw new Error('payload_too_large');
-    const path = (crypto.randomUUID ? crypto.randomUUID() : genKey()) + '.' + ext;
-    const { error } = await client().storage.from(BUCKET).upload(path, blob, {
-      contentType: MIME[ext], cacheControl: '31536000', upsert: false
-    });
-    if (error) {
-      const m = String(error.message || '');
-      if (/bucket.*not found/i.test(m)) throw new Error('bucket_not_found');
-      if (/payload too large|entity too large|413/i.test(m)) throw new Error('payload_too_large');
-      throw error;
+    const cap = await capabilities();
+    if (!(cap.allowed || []).includes(ext)) throw new Error('unsupported_type');
+    if (!blob || !blob.size) throw new Error('empty_file');
+    if (blob.size > cap.maxBytes) throw new Error('payload_too_large');
+
+    let data;
+    if (cap.encoding === 'base64') {
+      const b64 = await blobToBase64(blob);
+      data = await req('/api/admin/image', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-frame-ext': ext },
+        body: JSON.stringify({ data: b64 }),
+        timeout: 120000
+      });
+    } else {
+      data = await req('/api/admin/image', {
+        method: 'POST',
+        headers: { 'content-type': blob.type || 'application/octet-stream', 'x-frame-ext': ext },
+        body: blob,
+        timeout: 120000
+      });
     }
-    return path;
-  }
-  async function copyImage(path) {
-    const ext = String(path).split('.').pop();
-    const dest = (crypto.randomUUID ? crypto.randomUUID() : genKey()) + '.' + ext;
-    const { error } = await client().storage.from(BUCKET).copy(path, dest);
-    if (error) throw error;
-    return dest;
-  }
-  async function removeImages(paths) {
-    const list = (paths || []).filter(p => p && !/^(https?:|data:|assets\/)/.test(p));
-    if (!list.length) return;
-    await client().storage.from(BUCKET).remove(list);
+    return remember(data.path, { url: data.url, fileId: data.fileId });
   }
 
-  /* ---------- إعدادات الموقع: صورة واجهة الرئيسية ---------- */
+  async function copyImage(path) {
+    const data = await req('/api/admin/images', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'copy', path }),
+      timeout: 60000
+    });
+    return remember(data.path, { url: data.url, fileId: data.fileId });
+  }
+
+  async function removeImages(paths) {
+    const items = (paths || [])
+      .filter(p => p && !/^(https?:|data:|assets\/|\.\/|\/)/.test(p))
+      .map(p => ({ path: p, fileId: fileIdFor(p) }));
+    if (!items.length) return;
+    await req('/api/admin/images', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', items })
+    });
+  }
+
+  /* ---------- إعدادات الموقع ---------- */
   async function getHero() {
-    const c = client();
-    if (!c) return { image: '' };
-    const { data, error } = await c.from('site_settings').select('value').eq('key', 'hero').maybeSingle();
-    if (error) throw error;
-    const v = (data && data.value) || {};
-    return { image: String(v.image || ''), alt: String(v.alt || '') };
+    const data = await req('/api/settings/hero', { timeout: PUBLIC_TIMEOUT });
+    return {
+      image: String(data.image || ''),
+      url: String(data.url || ''),
+      alt: String(data.alt || '')
+    };
   }
   async function saveHero(value) {
-    const { error } = await client().from('site_settings').upsert(
-      { key: 'hero', value: { image: String(value.image || ''), alt: String(value.alt || '') }, updated_at: new Date().toISOString() },
-      { onConflict: 'key' }
-    );
-    if (error) throw error;
+    await req('/api/admin/hero', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ image: String(value.image || ''), alt: String(value.alt || '') })
+    });
   }
 
-  /* ---------- الإدارة: الحسابات (owner فقط) ---------- */
+  /* ---------- الحسابات: تُدار من Cloudflare Access ---------- */
   async function listProfiles() {
-    const { data, error } = await client().from('profiles').select('id,email,display_name,role,active,created_at').order('created_at');
-    if (error) throw error;
-    return data || [];
+    const data = await req('/api/admin/profiles');
+    return data.profiles || [];
   }
-  async function adminUsers(payload) {
-    const { data, error } = await client().functions.invoke('admin-users', { body: payload });
-    if (error) {
-      let msg = error.message;
-      try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { /* ignore */ }
-      throw new Error(msg);
-    }
-    if (data && data.error) throw new Error(data.error);
-    return data;
+  async function adminUsers() {
+    throw new Error('managed_by_access');
   }
 
   return {
-    configured, client, imageUrl, genKey, toFrame,
+    configured, imageUrl, fileIdFor, genKey, toFrame,
     listPublic, getPrivate,
-    signIn, signOut, getSession, getProfile, changeOwnPassword,
+    getProfile,
     listAll, insertFrame, updateFrame, deleteFrame,
-    uploadImage, copyImage, removeImages,
+    uploadImage, copyImage, removeImages, capabilities,
     getHero, saveHero,
     listProfiles, adminUsers
   };

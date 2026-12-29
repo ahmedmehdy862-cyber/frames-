@@ -6,7 +6,7 @@
    ======================================== */
 'use strict';
 
-const VERSION = 'frameo-v1.0.6';
+const VERSION = 'frameo-v2.0.0';
 const CORE = 'frameo-core-' + VERSION;
 const RUNTIME = 'frameo-runtime-' + VERSION;
 
@@ -40,7 +40,6 @@ const PRECACHE = [
   './js/vendor/ag-psd.js',
   './js/vendor/UTIF.js',
   './js/vendor/pako.min.js',
-  './js/vendor/supabase.js',
   './js/vendor/dompurify.min.js',
   './assets/brand/favicon-48.png',
   './assets/brand/apple-touch-icon.png',
@@ -166,17 +165,16 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== location.origin) {
-    // صور الفريمات وإعدادات الواجهة من Supabase
-    if (/\/storage\/v1\/object\/public\//.test(url.pathname)) {
+    // صور الفريمات بقت على تخزين خارجي (Backblaze) — تُكاش عند أول تحميل ناجح
+    if (/backblazeb2\.com$/.test(url.hostname) || /\.(png|jpe?g|webp|svg)$/i.test(url.pathname)) {
       event.respondWith(cacheFirst(request, RUNTIME));
-    } else if (/\/rest\/v1\/(frames|site_settings)/.test(url.pathname)) {
-      event.respondWith(networkFirst(request, RUNTIME));
     }
     return;
   }
 
-  // بيانات الفريمات: الأحدث من الشبكة ثم الكاش عند الانقطاع
-  if (/\/config\/frames\.json$/.test(url.pathname) || /\/rest\/v1\//.test(url.pathname)) {
+  // بيانات الفريمات: من /api/frames، والأحدث من الشبكة ثم الكاش عند الانقطاع.
+  // مسارات الإدارة لا تُكاش أبداً.
+  if (/\/api\/(frames|settings\/hero)$/.test(url.pathname) || /\/config\/frames\.json$/.test(url.pathname)) {
     event.respondWith(networkFirst(request, RUNTIME));
     return;
   }

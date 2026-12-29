@@ -1,0 +1,11 @@
+# FRAMEO — Cloudflare Pages + D1.
+# Used by `wrangler pages dev` locally. On the dashboard the same binding is
+# created under Pages -> your project -> Settings -> Bindings.
+name = "frameo"
+pages_build_output_dir = "."
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "frameo"
+database_id = "PASTE_YOUR_D1_DATABASE_ID"

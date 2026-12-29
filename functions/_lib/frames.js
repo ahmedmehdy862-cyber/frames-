@@ -1,0 +1,56 @@
+/* FRAMEO — row shapes shared by the public and admin endpoints */
+import { publicUrl } from './storage.js';
+
+const absolute = (p) => /^(https?:|data:|assets\/|\.\/|\/)/.test(String(p || ''));
+const resolve = (env, p) => (!p ? '' : (absolute(p) ? String(p) : publicUrl(env, String(p))));
+
+const parse = (v) => {
+  if (!v) return {};
+  try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return {}; }
+};
+
+export const toPublic = (r, env) => {
+  const config = parse(r.config);
+  /* sticker images are stored as keys; the browser needs the real URL */
+  if (Array.isArray(config.stickers)) {
+    config.stickers = config.stickers.map((s) => ({ ...s, imageUrl: resolve(env, s.image) }));
+  }
+  return {
+    id: r.id,
+    name: r.name,
+    visibility: r.visibility,
+    image_path: r.image_path,
+    image: r.image_url || resolve(env, r.image_path),
+    config,
+    sort_order: r.sort_order,
+    updated_at: r.updated_at
+  };
+};
+
+export const toAdmin = (r, env) => ({
+  ...toPublic(r, env),
+  access_key: r.access_key || null,
+  file_id: r.file_id || null,
+  created_at: r.created_at
+});
+
+export const ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+/* Mirrors the constraints the old Postgres schema enforced. */
+export function validateFrame(f) {
+  if (!f || typeof f !== 'object') return 'invalid_frame';
+  if (!ID_RE.test(String(f.id || ''))) return 'invalid_id';
+  const name = String(f.name || '').trim();
+  if (!name || name.length > 120) return 'invalid_name';
+  if (f.visibility !== 'public' && f.visibility !== 'private') return 'invalid_visibility';
+  if (f.visibility === 'private') {
+    if (!f.accessKey || String(f.accessKey).length < 16) return 'invalid_access_key';
+  }
+  if (!f.imagePath || String(f.imagePath).length > 300) return 'invalid_image';
+  if (!f.image || String(f.image).length > 600) return 'invalid_image_url';
+  const cfg = JSON.stringify(f.config || {});
+  if (cfg.length > 200000) return 'config_too_large';
+  const order = Number(f.sortOrder || 0);
+  if (!Number.isFinite(order)) return 'invalid_sort_order';
+  return null;
+}

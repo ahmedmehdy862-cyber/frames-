@@ -1,0 +1,140 @@
+/* FRAMEO — storage adapter.
+   One seam, two drivers:
+     STORAGE_DRIVER=b2      images in a Backblaze B2 bucket (default)
+     STORAGE_DRIVER=github  images committed into this repo under assets/uploads/
+   Nothing above this file knows which one is in use. */
+import * as b2 from './b2.js';
+
+const MIME = {
+  png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg'
+};
+
+export const driverName = (env) => String(env.STORAGE_DRIVER || 'b2').toLowerCase();
+
+export function capabilities(env) {
+  const d = driverName(env);
+  return {
+    driver: d,
+    /* the browser sends base64 only for the github driver, because a Worker has 10ms of CPU */
+    encoding: d === 'github' ? 'base64' : 'binary',
+    maxBytes: d === 'github' ? 5 * 1024 * 1024 : 20 * 1024 * 1024,
+    allowed: Object.keys(MIME)
+  };
+}
+
+export function publicUrl(env, path) {
+  if (driverName(env) === 'github') return '/' + path;
+  const base = String(env.B2_PUBLIC_BASE || '').replace(/\/$/, '');
+  return base + '/' + path;
+}
+
+function keyFor(env, ext) {
+  const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+  return (driverName(env) === 'github' ? 'assets/uploads/' : 'frames/') + id + '.' + ext;
+}
+
+export async function putImage(env, { bytes, ext, contentType }) {
+  const e = String(ext || '').toLowerCase();
+  if (!MIME[e]) throw new Error('unsupported_type');
+  const path = keyFor(env, e);
+  const type = contentType || MIME[e];
+
+  if (driverName(env) === 'github') {
+    const sha = await commitFile(env, path, bytes, `frame image ${path}`);
+    return { path, url: publicUrl(env, path), fileId: sha };
+  }
+  const out = await b2.uploadFile(env, { name: path, bytes, contentType: type });
+  return { path, url: publicUrl(env, path), fileId: out.fileId };
+}
+
+export async function deleteImage(env, { path, fileId }) {
+  if (!path) return false;
+  /* seed frames live in the repo under assets/frames and are not ours to delete */
+  if (path.startsWith('assets/frames/')) return false;
+  if (driverName(env) === 'github') {
+    if (!path.startsWith('assets/uploads/')) return false;
+    await removeFile(env, path);
+    return true;
+  }
+  const id = fileId || (await b2.findFileId(env, path));
+  if (!id) return false;
+  await b2.deleteFile(env, { name: path, fileId: id });
+  return true;
+}
+
+export async function copyImage(env, { path }) {
+  if (!path) throw new Error('missing_path');
+  const ext = String(path).split('.').pop().toLowerCase();
+  if (!MIME[ext]) throw new Error('unsupported_type');
+  let bytes;
+  if (driverName(env) === 'github') {
+    const raw = 'https://raw.githubusercontent.com/' + env.GITHUB_REPO + '/' + (env.GITHUB_BRANCH || 'main') + '/' + path;
+    const res = await fetch(raw);
+    if (!res.ok) throw new Error('copy_source_failed');
+    bytes = new Uint8Array(await res.arrayBuffer());
+  } else {
+    bytes = await b2.downloadFile(env, path);
+  }
+  return putImage(env, { bytes, ext, contentType: MIME[ext] });
+}
+
+/* ---------- github driver: one atomic commit per file ---------- */
+async function gh(env, path, init = {}) {
+  if (!env.GITHUB_TOKEN || !env.GITHUB_REPO) throw new Error('github_not_configured');
+  const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPO + path, {
+    ...init,
+    headers: {
+      authorization: 'Bearer ' + env.GITHUB_TOKEN,
+      accept: 'application/vnd.github+json',
+      'x-github-api-version': '2022-11-28',
+      'content-type': 'application/json',
+      'user-agent': 'frameo-pages'
+    }
+  });
+  if (!res.ok) throw new Error('github_' + res.status);
+  return res.json();
+}
+
+const toBase64 = (bytes) => {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+};
+
+async function commitFile(env, path, bytes, message) {
+  const branch = env.GITHUB_BRANCH || 'main';
+  const blob = await gh(env, '/git/blobs', { method: 'POST', body: JSON.stringify({ content: toBase64(bytes), encoding: 'base64' }) });
+  const ref = await gh(env, '/git/ref/heads/' + branch);
+  const head = ref.object.sha;
+  const base = await gh(env, '/git/commits/' + head);
+  const tree = await gh(env, '/git/trees', {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: base.tree.sha, tree: [{ path, mode: '100644', type: 'blob', sha: blob.sha }] })
+  });
+  const commit = await gh(env, '/git/commits', {
+    method: 'POST',
+    body: JSON.stringify({ message, tree: tree.sha, parents: [head] })
+  });
+  await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+  return commit.sha;
+}
+
+async function removeFile(env, path) {
+  const branch = env.GITHUB_BRANCH || 'main';
+  const ref = await gh(env, '/git/ref/heads/' + branch);
+  const head = ref.object.sha;
+  const base = await gh(env, '/git/commits/' + head);
+  const tree = await gh(env, '/git/trees', {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: base.tree.sha, tree: [{ path, mode: '100644', type: 'blob', sha: null }] })
+  });
+  const commit = await gh(env, '/git/commits', {
+    method: 'POST',
+    body: JSON.stringify({ message: 'remove frame image ' + path, tree: tree.sha, parents: [head] })
+  });
+  await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+  return commit.sha;
+}

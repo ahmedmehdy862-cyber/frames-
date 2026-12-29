@@ -1,92 +1,93 @@
-# دليل الإعداد — تأمين FRAMEO (مرة واحدة، حوالي 15 دقيقة)
+# دليل الإعداد — FRAMEO على Cloudflare (مجاني بالكامل، بدون كارت)
 
-الموقع يعمل على GitHub Pages (ملفات ثابتة)، وده معناه إن **أي كلمة سر داخل الكود مش حماية حقيقية**.
-علشان كده الحسابات والصلاحيات والصور بقت على **Supabase** (مجاني)، والصلاحيات بتتفرض من قاعدة البيانات نفسها، مش من المتصفح.
+الستاك: **Cloudflare Pages** للاستضافة والدوال، **Cloudflare D1** لقاعدة البيانات،
+**Backblaze B2** للصور، **Cloudflare Access** لدخول اللوحة.
 
-| الموضوع | الحل |
-|---|---|
-| دخول الإدارة | حسابات حقيقية (إيميل + كلمة مرور) عبر Supabase Auth |
-| رفع الفريمات (PNG / SVG / WEBP / JPG + استيراد PSD / TIFF) | للإدارة فقط — مفروض بسياسات قاعدة البيانات والتخزين |
-| فريم عام / خاص | الزائر يشوف **العام فقط**. الخاص مايظهرش في أي قائمة ويتفتح برابط سري `?frame=ID&key=KEY` |
-| إنشاء حسابات إدارة جديدة | من تبويب «الحسابات» (للمالك فقط) |
-| SVG | يتنظف تلقائياً قبل الرفع (بدون سكربتات أو روابط خطرة) |
+مفيش أي مفتاح في المتصفح. المتصفح بينادي `/api/...` على نفس النطاق، والدوال هي اللي
+بتتكلم مع D1 و B2، وبتتحقق من هوية الأدمن من هيدر Access في كل طلب.
 
 ---
 
-## 1) إنشاء مشروع Supabase
-1. ادخل على <https://supabase.com> وأنشئ حساب ثم **New project** (اختار أقرب منطقة، واحفظ كلمة مرور قاعدة البيانات).
-2. استنى لحد ما المشروع يجهز.
+## 1) مشروع Pages
 
-## 2) تشغيل ملف قاعدة البيانات
-1. من القائمة الجانبية: **SQL Editor → New query**.
-2. افتح الملف `supabase/schema.sql` من المشروع، انسخه كله، ألصقه واضغط **Run**.
-   (آمن تشغّله أكتر من مرة.)
+1. ادخل `dash.cloudflare.com` ← **Workers & Pages** ← **Create** ← تبويب **Pages** ← **Connect to Git**.
+2. اختار GitHub واسمح بالوصول لريبو `frames-` بس.
+3. الإعدادات:
+   - **Framework preset**: None
+   - **Build command**: سيبه فاضي
+   - **Build output directory**: `/`
+4. **Save and Deploy**. الموقع هيبقى شغال على `https://<project>.pages.dev`
+   ولسه بيقرأ من `config/frames.json` لحد ما الخطوات الجاية تخلص.
 
-## 3) ربط الموقع
-1. **Project Settings → API**: انسخ **Project URL** و **anon public key**.
-2. افتح `js/config.js` وحط القيمتين مكان `YOUR_SUPABASE_URL` و `YOUR_SUPABASE_ANON_KEY`.
-   - مفتاح `anon` عام بطبيعته وآمن يكون في الكود، لأن الحماية بتتم عبر RLS.
-   - ⚠️ **ممنوع** تحط مفتاح `service_role` في أي ملف في المشروع.
+## 2) قاعدة البيانات D1
 
-## 4) إنشاء حساب المالك (أول حساب)
-1. **Authentication → Users → Add user → Create new user**: اكتب إيميلك وكلمة مرور قوية (10 أحرف+) وفعّل **Auto Confirm User**.
-2. ارجع لـ **SQL Editor** وشغّل (بعد تغيير الإيميل):
-   ```sql
-   insert into public.profiles (id, email, display_name, role)
-   select id, email, 'المالك', 'owner' from auth.users where email = 'YOUR_EMAIL@example.com'
-   on conflict (id) do update set role = 'owner', active = true;
+1. **Workers & Pages** ← **D1** ← **Create database** ← الاسم `frameo`.
+2. من صفحة القاعدة: تبويب **Console** ← الصق محتوى `schema.sql` ← **Run**.
+3. الصق بعد كده محتوى `seed.sql` ← **Run** (بيحط الفريمين الأصليين).
+4. ارجع لمشروع Pages ← **Settings** ← **Bindings** ← **Add** ← **D1 database**:
+   - **Variable name**: `DB`
+   - **D1 database**: `frameo`
+
+## 3) Backblaze B2 (الصور)
+
+1. `backblaze.com` ← **My Account** ← **B2 Cloud Storage** ← **Buckets** ← **Create a Bucket**:
+   - **Bucket Name**: `frameo-frames`
+   - **Files in Bucket are**: **Public**
+2. من صفحة الـbucket خد **Bucket ID** (شكلها `xxxxxxxxxxxxxxxxxxxxxxxx`).
+3. **App Keys** ← **Add a New Application Key**:
+   - الاسم: `frameo-pages`
+   - **Allow access to Bucket(s)**: `frameo-frames` بس
+   - الصلاحيات: **Read and Write**
+   - خد **keyID** و **applicationKey** (الـ applicationKey بيظهر مرة واحدة بس).
+4. **قاعدة CORS** (بدونها الصور مش هتظهر في المحرر أصلاً، لأن الكانفس بيطلبها بـcrossOrigin):
+   من جهاز فيه B2 CLI:
+   ```bash
+   b2 bucket update --cors-rules '[{"corsRuleName":"frameo","allowedOrigins":["https://YOUR-PROJECT.pages.dev"],"allowedOperations":["b2_download_file_by_name","b2_download_file_by_id"],"allowedHeaders":["*"],"exposeHeaders":["Content-Length","X-Bz-Content-Sha1"],"maxAgeSeconds":3600}]' frameo-frames allPublic
    ```
-3. **Authentication → Providers → Email**: **أوقف Allow new users to sign up** (Disable sign-ups) — ده مهم، علشان محدش يعمل حساب بنفسه. (حتى لو عمل، مش هيبقى أدمن لأن الصلاحية من جدول `profiles` اللي ماحدش يكتب فيه من المتصفح.)
+   غيّر `YOUR-PROJECT` باسم مشروعك. لو حابب، سيب مفتاح B2 في الـvault وأنا أنفذها.
 
-## 5) نشر دالة إدارة الحسابات (علشان تنشئ حسابات من اللوحة)
-محتاج Supabase CLI على جهازك مرة واحدة:
-```bash
-npm i -g supabase
-supabase login
-supabase link --project-ref YOUR_PROJECT_REF      # الرقم في رابط المشروع
-supabase functions deploy admin-users
-```
-الدالة بتستخدم مفتاح `service_role` اللي Supabase بيحقنه تلقائياً على السيرفر — مش محتاج تضيفه بنفسك.
+## 4) متغيرات مشروع Pages
 
-> لو ما عملتش الخطوة دي: كل حاجة هتشتغل (رفع الفريمات والدخول) ما عدا تبويب «الحسابات». تقدر تضيف أدمن يدوياً من Authentication → Users ثم `insert into public.profiles ... 'admin'`.
+**Settings** ← **Variables and Secrets** ← **Add** لكل واحد من دول:
 
-## 6) ارفع التعديلات على GitHub
-ارفع كل الملفات (أو اعمل push) ثم افتح:
-`https://ahmedmehdy862-cyber.github.io/frames-/admin.html`
-
-سجّل الدخول بحساب المالك، وابدأ ارفع الفريمات.
-
----
-
-## استيراد ملفات الطبقات (PSD / PSB / TIFF)
-- ارفعها من نفس خانة الصورة في لوحة الإدارة (للفريم أو الملصقات أو واجهة الرئيسية). التحويل يتم **داخل متصفحك** إلى PNG، والمرفوع على الخادم PNG فقط (الأمان والصلاحيات كما هي).
-- **PSD / PSB**: تظهر نافذة فيها قائمة الطبقات — أخفِ/أظهر ما تريد، أو اختر طبقة «مكان الصورة» فتُضبط منطقة الصورة تلقائياً وتُستبعد من الفريم. الأدق استخدام «التركيب المدمج» (فعّل Maximize Compatibility عند الحفظ).
-- **TIFF**: إذا كان محفوظاً من Photoshop بطبقات تُقرأ طبقاته المدمجة ويظهر نفس محرر الطبقات؛ وإلا يُستورد كصورة مسطّحة (مع اختيار صفحة لو الملف متعدد الصفحات).
-- مدعوم: RGB أو Grayscale أو Indexed بدقة 8/16/32-bit، وصيغة PSB للمستندات الكبيرة. غير مدعوم: CMYK وLab وBigTIFF. التأثيرات المعقدة قد تختلف عن Photoshop. كل المكتبات محلية الآن، ويعمل الاستيراد أوفلاين بعد أول زيارة.
-- الحدود: ملف PSD/PSB/TIFF الأصلي حتى **500MB** (يُقرأ على جهازك فقط)، والناتج PNG يُصغَّر تلقائياً حتى **45MB** ليتناسب مع حد التخزين **50MB**.
-- تُقرأ الطبقات والمجموعات والقيود (Masks) وشفافية كل طبقة ووضع الدمج (Blend Mode) وترتيبها من أسفل لأعلى. القصّ (Clipping) وتأثيرات الطبقات (ظل/حدود) لا تُركَّب يدوياً — استخدم «التركيب المدمج» في هذه الحالة.
-
-## ملاحظات أمان مهمة
-- **غيّر كلمة مرور `admin123` القديمة**: انتهت خالص — الكود القديم اتشال، لكن لو استخدمتها في أي مكان تاني غيّرها.
-- ملف `config/frames.json` القديم بقى **نسخة احتياطية عامة فقط** (الفريمان الأصليان)، وبيُستخدم لو الخادم مش متاح. **مفيش فيه أي مفاتيح خاصة**.
-- الفريم الخاص: أي حد معاه الرابط (فيه المفتاح) يقدر يفتحه — شاركه بحرص. غيّر المفتاح (توليد جديد) لو الرابط اتسرّب.
-- صور الفريمات الخاصة مخزّنة بأسماء عشوائية غير قابلة للتخمين، لكن أي شخص عنده رابط الفريم الخاص يقدر يشوف صورته (ده طبيعي علشان يستخدمه).
-- **الجلسة غير محفوظة**: كلمة المرور تُطلب في كل زيارة أو إعادة تحميل، مع خروج تلقائي بعد 30 دقيقة من عدم النشاط.
-- صورة واجهة الرئيسية تُدار من تبويب «الفريمات» ← «واجهة الرئيسية» (تُحفظ في Supabase وتظهر فوراً، وزر «استعادة الافتراضية» يرجعها).
-- لو حبيت تنقل المشروع لنطاق خاص بيك، أضفه في **Authentication → URL Configuration**.
-
-## العمل أوفلاين والتثبيت على الهاتف (PWA)
-- بعد أول زيارة كاملة وأنت متصل، الواجهة العامة والمحرر يعملان بدون إنترنت (كل المعالجة على الجهاز).
-- أندرويد/كروم: من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».
-- iPhone: افتح الموقع في **Safari** ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية».
-- لوحة الإدارة تحتاج إنترنت دائماً (لا تُخزَّن في الكاش).
-- بعد أي تحديث: ارفع رقم `VERSION` داخل `sw.js` ورقم `?v=` في وسوم CSS/JS داخل صفحات HTML، ليتخلص الزوار من الكاش القديم فوراً (الملفات البرمجية تُجلب من الشبكة أولاً ثم الكاش).
-
-## استكشاف الأخطاء
-| المشكلة | الحل |
+| الاسم | القيمة |
 |---|---|
-| «لوحة التحكم تحتاج ربطاً بالخادم» | لسه `js/config.js` فيه القيم الافتراضية |
-| «ليس له صلاحية إدارة» بعد الدخول | ما اتضافش صف في `profiles` (الخطوة 4) أو الحساب معطّل |
-| فشل الرفع «mime / not supported» | الصيغ المسموحة PNG, SVG, WEBP, JPG (حتى 45MB) و PSD/PSB/TIFF بعد تحويلها (حتى 45MB) |
-| التصدير بيفشل في المحرر | غالباً صورة فريم من نطاق تاني بدون CORS — الرفع عبر اللوحة (Supabase) بيشتغل تمام |
-| «تعذّر الوصول لدالة admin-users» | الخطوة 5 ما اتعملتش |
+| `STORAGE_DRIVER` | `b2` |
+| `B2_KEY_ID` | keyID من Backblaze |
+| `B2_APP_KEY` | applicationKey من Backblaze (خليه **Secret**) |
+| `B2_BUCKET_ID` | Bucket ID |
+| `B2_BUCKET_NAME` | `frameo-frames` |
+| `B2_PUBLIC_BASE` | `https://f00X.backblazeb2.com/file/frameo-frames` (خد الرقم من صفحة الـbucket) |
+| `OWNER_EMAIL` | إيميلك (بيتحدد بيه دور owner في اللوحة) |
+
+## 5) Cloudflare Access (دخول اللوحة)
+
+1. **Zero Trust** ← **Access** ← **Applications** ← **Add an application** ← **Self-hosted**.
+2. **Application name**: `FRAMEO admin`
+3. **Add public hostname** ← Domain: `<project>.pages.dev` ← Path: `admin.html`
+4. كرر نفس التطبيق (أو ضيف hostname تاني) للمسار `api/admin`.
+5. **Access policies** ← **Add a policy**: Action **Allow** ← Include ← **Emails** ← إيميلك.
+6. بعد الحفظ: من صفحة التطبيق خد **Application Audience (AUD) Tag**.
+7. من **Zero Trust** ← **Settings** ← **Team domain** خد النطاق (شكله `yourteam.cloudflareaccess.com`).
+8. ارجع لـPages ← **Variables** ← ضيف:
+   - `ACCESS_TEAM_DOMAIN` = النطاق من غير `https://`
+   - `ACCESS_AUD` = الـAUD Tag
+
+## 6) إعادة النشر والاختبار
+
+1. **Deployments** ← **Retry deployment** (المتغيرات محتاجة نشر جديد).
+2. افتح `https://<project>.pages.dev/admin.html` — Access هيطلب كود على إيميلك.
+3. بعد الدخول: ارفع صورة، احفظ، افتح المحرر، تأكد إن الفريم ظاهر وبيتصدّر PNG.
+4. جرّب فريم خاص: اختار «خاص»، خد الرابط، افتحه في نافذة تانية.
+
+## ملاحظات
+
+- **الأسرار** عمرها ما تدخل الريبو. كلها متغيرات مشفّرة على Pages.
+- **النسخ الاحتياطي**: D1 فيه Time Travel لـ7 أيام على الخطة المجانية
+  (`npx wrangler d1 time-travel restore`). والصور نفسها في B2.
+- **تبديل التخزين لاحقًا**: لو حبيت الصور تتحفظ في الريبو بدل B2، غيّر
+  `STORAGE_DRIVER` لـ`github` وضيف `GITHUB_TOKEN` و`GITHUB_REPO` — مفيش أي كود هيتغير.
+- **الحسابات**: مفيش حسابات في الموقع. الإضافة والحذف في سياسة Access نفسها.
+- **الحدود المجانية**: D1 (5 جيجا، 5 مليون قراءة/يوم، 100 ألف كتابة/يوم)،
+  Pages (طلبات الملفات الثابتة غير محدودة، 500 بناء/شهر، 20 ألف ملف، 25 ميجا للملف)،
+  B2 (10 جيجا، تحميل مجاني لحد 3 أضعاف المخزّن).

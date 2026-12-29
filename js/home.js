@@ -1,16 +1,11 @@
 /* ========================================
    FRAMEO — صورة واجهة الصفحة الرئيسية
-   تقرأ إعداد «hero» من Supabase (قراءة عامة فقط) وتستبدل صورة الهيرو.
+   تقرأ إعداد «hero» من /api/settings/hero وتستبدل صورة الهيرو.
    أي فشل أو عدم اتصال = تبقى الصورة الافتراضية بدون أي خطأ ظاهر.
    ======================================== */
 'use strict';
 
 (() => {
-  const cfg = window.FRAMEO_CONFIG || {};
-  const base = String(cfg.SUPABASE_URL || '').replace(/\/$/, '');
-  const key = cfg.SUPABASE_ANON_KEY;
-  if (!base || !key) return;
-
   const isAbsolute = p => /^(https?:|data:|blob:|assets\/|\.\/|\/)/.test(p);
 
   function heroImage() {
@@ -19,23 +14,22 @@
   }
 
   function apply(value) {
-    const path = value && String(value.image || '');
+    const path = value && String(value.url || value.image || '');
     const img = heroImage();
     if (!path || !img) return;
-    const src = isAbsolute(path) ? path : base + '/storage/v1/object/public/frames/' + encodeURI(path);
+    const src = isAbsolute(path) ? path : '/' + path;
     if (img.getAttribute('src') !== src) img.src = src;
     if (value.alt) img.alt = String(value.alt).slice(0, 120);
   }
 
   async function load() {
     try {
-      const res = await fetch(base + '/rest/v1/site_settings?key=eq.hero&select=value', {
-        headers: { apikey: key, Authorization: 'Bearer ' + key },
-        cache: 'no-store'
-      });
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 4000);
+      const res = await fetch('/api/settings/hero', { cache: 'no-store', signal: ctl.signal });
+      clearTimeout(timer);
       if (!res.ok) return;
-      const rows = await res.json();
-      if (Array.isArray(rows) && rows[0]) apply(rows[0].value);
+      apply(await res.json());
     } catch (e) {
       /* الصورة الافتراضية */
     }

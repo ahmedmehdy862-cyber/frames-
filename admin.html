@@ -17,35 +17,29 @@
   <section id="setupNotice" class="gate" hidden>
     <div class="gate__card gate__card--wide">
       <div class="gate__brand"><span class="logo__mark"></span><span class="logo__word"></span></div>
-      <h2>لوحة التحكم تحتاج ربطاً بالخادم</h2>
-      <p>لتأمين اللوحة بحسابات حقيقية، اربط الموقع بمشروع Supabase مجاني:</p>
+      <h2>لوحة التحكم محتاجة ربطاً</h2>
+      <p id="setupNoticeNote" class="gate__err" role="alert"></p>
+      <p>اللوحة بقت على Cloudflare Pages + D1، والصور على Backblaze B2. الخطوات كاملة في <code dir="ltr">SETUP-AR.md</code>:</p>
       <ol class="gate__steps">
-        <li>أنشئ مشروعاً على <b dir="ltr">supabase.com</b> ثم شغّل ملف <code dir="ltr">supabase/schema.sql</code> في SQL Editor.</li>
-        <li>انسخ <b>Project URL</b> و<b>anon key</b> من Project Settings → API إلى الملف <code dir="ltr">js/config.js</code>.</li>
-        <li>أنشئ حساب المالك وانشر دالة <code dir="ltr">admin-users</code> (الخطوات كاملة في <code dir="ltr">SETUP-AR.md</code>).</li>
+        <li>اربط قاعدة <b dir="ltr">D1</b> بالمشروع باسم <code dir="ltr">DB</code>.</li>
+        <li>شغّل <code dir="ltr">schema.sql</code> ثم <code dir="ltr">seed.sql</code>.</li>
+        <li>ضيف متغيرات المشروع: مفاتيح B2 و<b dir="ltr">ACCESS_TEAM_DOMAIN</b> و<b dir="ltr">ACCESS_AUD</b> و<b dir="ltr">OWNER_EMAIL</b>.</li>
       </ol>
-      <p class="admin-hint">حتى ذلك الحين، لا يتوفر دخول إلى اللوحة، ويعمل الموقع العام من <code dir="ltr">config/frames.json</code>.</p>
+      <p class="admin-hint">لحد ما يتم الربط، الموقع العام شغال من <code dir="ltr">config/frames.json</code>.</p>
       <a href="index.html" class="btn btn--ghost">العودة للموقع</a>
     </div>
   </section>
 
   <!-- تسجيل الدخول -->
   <section id="loginScreen" class="gate" hidden>
-    <form id="loginForm" class="gate__card" autocomplete="on" novalidate>
+    <div class="gate__card">
       <div class="gate__brand"><span class="logo__mark"></span><span class="logo__word"></span></div>
-      <h2>لوحة التحكم</h2>
-      <p>دخول الإدارة فقط</p>
-      <label for="loginEmail">البريد الإلكتروني
-        <input id="loginEmail" type="email" class="input" dir="ltr" autocomplete="username" required>
-      </label>
-      <label for="loginPass">كلمة المرور
-        <input id="loginPass" type="password" class="input" dir="ltr" autocomplete="current-password" required>
-      </label>
+      <h2>انتهت الجلسة</h2>
       <p id="loginErr" class="gate__err" role="alert" hidden></p>
-      <p class="gate__note">🔐 لأمان أعلى: لا تُحفظ الجلسة — ستُطلب كلمة المرور في كل زيارة أو إعادة تحميل.</p>
-      <button id="loginBtn" type="submit" class="btn btn--amber btn--xl btn--full">دخول</button>
+      <p>الدخول بقى عبر Cloudflare Access: كود على إيميلك، ومفيش كلمة مرور في الموقع.</p>
+      <button type="button" class="btn btn--amber btn--xl btn--full" onclick="location.reload()">إعادة التحميل</button>
       <a href="index.html" class="gate__back">→ العودة للموقع</a>
-    </form>
+    </div>
   </section>
 
   <!-- التطبيق -->
@@ -293,8 +287,6 @@
 
   <div id="toastContainer" class="toast-wrap" aria-live="polite"></div>
 
-  <script src="js/vendor/supabase.js?v=1.0.6"></script>
-  <script>if (!window.supabase) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');</script>
   <script src="js/vendor/dompurify.min.js?v=1.0.6"></script>
   <script>if (!window.DOMPurify) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"><\/script>');</script>
   <script src="js/config.js?v=1.0.6"></script>

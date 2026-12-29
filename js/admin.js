@@ -12,7 +12,7 @@
   const toast = (m, t = 'info', d = 4500) => App.showToast(m, t, d);
   const show = (id, on = true) => { const el = $(id); if (el) el.hidden = !on; };
 
-  const MAX_IMG = 45 * 1024 * 1024;
+  const MAX_IMG = 20 * 1024 * 1024;
   const ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
   const KEY_RE = /^[A-Za-z0-9_-]{1,40}$/;
   const IDLE_MS = 30 * 60 * 1000;
@@ -45,20 +45,26 @@
     not_found: 'الحساب غير موجود.',
     unsupported_type: 'صيغة الملف غير مدعومة للرفع. المسموح: PNG أو SVG أو WEBP أو JPG (ملفات PSD/TIFF تُحوَّل تلقائياً إلى PNG).',
     payload_too_large: 'حجم الصورة أكبر من الحد المسموح في التخزين (45MB). صدّرها بحجم أصغر ثم أعد المحاولة.',
-    bucket_not_found: 'مساحة التخزين (bucket: frames) غير موجودة في Supabase — أنشئها باسم frames.'
+    managed_by_access: 'الحسابات تُدار من Cloudflare Access — أضف الإيميل في سياسة التطبيق بدل إنشاء حساب هنا.',
+    unauthorized: 'انتهت الجلسة، أعد تحميل الصفحة لتسجيل الدخول من جديد.',
+    db_not_configured: 'قاعدة البيانات (D1) غير مربوطة بالمشروع — اربطها من إعدادات Pages.',
+    b2_not_configured: 'مفاتيح التخزين (Backblaze) غير مضبوطة في متغيرات المشروع.',
+    b2_auth_failed: 'رفض Backblaze مفتاح التطبيق — راجع المفتاح وصلاحياته.',
+    b2_upload_failed: 'فشل رفع الصورة إلى Backblaze — راجع الـbucket والمفتاح.',
+    github_not_configured: 'توكن جيت هاب غير مضبوط في متغيرات المشروع.',
+    empty_file: 'الملف فارغ — أعد اختيار الصورة.',
+    not_found: 'الفريم غير موجود — حُذف من مكان آخر؟',
+    invalid_access_key: 'الفريم الخاص يحتاج مفتاحًا من 16 حرفًا على الأقل.',
+    invalid_id: 'المعرّف (id): حروف إنجليزية صغيرة وأرقام وشرطة فقط (2–63 حرفًا).',
+    invalid_name: 'اسم الفريم مطلوب (حتى 120 حرفًا).',
+    config_too_large: 'إعدادات الفريم كبيرة جدًا.',
+    read_failed: 'تعذّر قراءة الملف من الجهاز.'
   };
   function errText(e) {
     const m = (e && e.message) || String(e || '');
     if (ERRORS[m]) return ERRORS[m];
     if (/already.*registered|already been registered|exists/i.test(m)) return 'هذا البريد مسجّل مسبقاً.';
-    if (/Failed to send a request|FunctionsFetchError|404|not found/i.test(m) && /function|Edge|Failed/i.test(m)) return 'تعذّر الوصول لدالة إدارة الحسابات (admin-users). تأكد من نشرها في Supabase.';
-    if (/duplicate key|already exists/i.test(m)) return 'المعرّف (id) مستخدم لإطار آخر.';
-    if (/row-level security|permission denied|violates row/i.test(m)) return 'ليست لديك صلاحية لهذه العملية (RLS).';
-    if (/bucket.*not found|bucket_not_found/i.test(m)) return 'مساحة التخزين (bucket: frames) غير موجودة في Supabase — أنشئها باسم frames.';
-    if (/payload too large|entity too large|exceeded the maximum allowed size|413/i.test(m)) return 'حجم الصورة أكبر من الحد المسموح في التخزين. صدّرها بحجم أصغر ثم أعد المحاولة.';
-    if (/mime|not supported|invalid_mime|unsupported/i.test(m)) return 'نوع الملف غير مسموح به في التخزين.';
     if (/exceeded|too large|size/i.test(m)) return 'حجم الملف أكبر من المسموح.';
-    if (/jwt|token.*expired|session.*missing|invalid.*session/i.test(m)) return 'انتهت الجلسة، سجّل الدخول من جديد.';
     return m || 'حدث خطأ غير متوقع.';
   }
 
@@ -67,36 +73,26 @@
      ====================================================== */
   async function boot() {
     bindStatic();
-    if (!Api.configured) { show('setupNotice'); return; }
-    if (!Api.client()) { showLoginMsg('تعذّر تحميل مكتبة الاتصال. تأكد من الإنترنت وأعد تحميل الصفحة.'); show('loginScreen'); return; }
-    Api.client().auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && me) location.reload(); });
+    let prof = null;
     try {
-      const prof = await Api.getProfile();
-      if (prof) { me = prof; await enterApp(); return; }
-      if (await Api.getSession()) { await Api.signOut(); showLoginMsg('هذا الحساب ليس له صلاحية إدارة أو تم تعطيله.'); }
-    } catch (e) { console.warn(e); }
-    show('loginScreen');
+      prof = await Api.getProfile();
+    } catch (e) {
+      if (e && e.status === 401) {
+        showLoginMsg('انتهت الجلسة. أعد تحميل الصفحة لتسجيل الدخول من جديد.');
+        show('loginScreen');
+      } else {
+        show('setupNotice');
+        const note = $('setupNoticeNote');
+        if (note) note.textContent = 'تعذّر الاتصال بالخادم: ' + errText(e);
+      }
+      return;
+    }
+    if (!prof) { show('setupNotice'); return; }
+    me = prof;
+    await enterApp();
   }
 
-  function showLoginMsg(t) { const el = $('loginErr'); el.textContent = t; el.hidden = !t; }
-
-  async function doLogin(e) {
-    if (e) e.preventDefault();
-    const email = $('loginEmail').value.trim(), pw = $('loginPass').value;
-    if (!email || !pw) { showLoginMsg('أدخل البريد الإلكتروني وكلمة المرور.'); return; }
-    const btn = $('loginBtn'); btn.disabled = true; showLoginMsg('');
-    try {
-      await Api.signIn(email, pw);
-      const prof = await Api.getProfile();
-      if (!prof) { await Api.signOut(); throw new Error('noadmin'); }
-      me = prof; $('loginPass').value = '';
-      await enterApp();
-    } catch (err) {
-      showLoginMsg(err.message === 'noadmin'
-        ? 'هذا الحساب ليس له صلاحية إدارة أو تم تعطيله.'
-        : 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-    } finally { btn.disabled = false; }
-  }
+  function showLoginMsg(t) { const el = $('loginErr'); if (el) { el.textContent = t; el.hidden = !t; } }
 
   async function enterApp() {
     show('loginScreen', false); show('app');
@@ -112,13 +108,13 @@
 
   function resetIdle() {
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(async () => { await Api.signOut(); location.reload(); }, IDLE_MS);
+    idleTimer = setTimeout(() => location.reload(), IDLE_MS);
   }
 
   async function logout() {
     if (dirty && !confirm('لديك تعديلات غير محفوظة. تسجيل الخروج الآن؟')) return;
     dirty = false;
-    await Api.signOut(); location.reload();
+    location.href = '/cdn-cgi/access/logout';
   }
 
   function switchTab(name) {
@@ -222,7 +218,7 @@
       info.textContent = 'صورة جديدة جاهزة للرفع: ' + pending.w + '×' + pending.h + ' • ' + pending.ext.toUpperCase() + ' • ' + Math.round(pending.size / 1024) + 'KB';
       show('btnFitCanvas', pending.w !== w || pending.h !== h);
     } else {
-      info.textContent = current && current.imagePath ? 'الصورة الحالية محفوظة على الخادم.' : 'لم تُرفع صورة بعد — PNG, SVG, WEBP, JPG حتى 45MB، وPSD/PSB/TIFF حتى 500MB (يُحوَّل تلقائياً إلى PNG عالي الجودة).';
+      info.textContent = current && current.imagePath ? 'الصورة الحالية محفوظة على الخادم.' : 'لم تُرفع صورة بعد — PNG, SVG, WEBP, JPG حتى 20MB، وPSD/PSB/TIFF حتى 500MB (يُحوَّل تلقائياً إلى PNG عالي الجودة).';
       show('btnFitCanvas', false);
     }
   }
@@ -782,8 +778,16 @@
     const oldPath = current.imagePath || ''; let newPath = null;
     const previous = current;
     try {
-      if (pending) { newPath = await Api.uploadImage(pending.blob, pending.ext); f.imagePath = newPath; }
-      else f.imagePath = oldPath;
+      if (pending) {
+        newPath = await Api.uploadImage(pending.blob, pending.ext);
+        f.imagePath = newPath;
+        f.image = Api.imageUrl(newPath);
+        f.fileId = Api.fileIdFor(newPath);
+      } else {
+        f.imagePath = oldPath;
+        f.image = (current && current.image) || oldPath;
+        f.fileId = (current && current.fileId) || null;
+      }
       if (f.visibility === 'private' && (!f.accessKey || f.accessKey.length < 16)) f.accessKey = genKey();
       if (isDraft) await Api.insertFrame(f); else await Api.updateFrame(previous.id, f);
     } catch (err) {
@@ -815,8 +819,9 @@
       let id = src.id + '-copy', n = 2; while (frames.some(x => x.id === id)) id = src.id + '-copy' + n++;
       copy.id = id; copy.name = src.name + ' (نسخة)'; copy.visibility = 'private'; copy.accessKey = genKey();
       const cp = async p => { const np = await Api.copyImage(p); copies.push(np); return np; };
-      copy.imagePath = await cp(src.imagePath);
-      for (const s of copy.stickers) s.imagePath = await cp(s.imagePath);
+      const setImg = (target, path) => { target.imagePath = path; target.image = Api.imageUrl(path); target.fileId = Api.fileIdFor(path); };
+      setImg(copy, await cp(src.imagePath));
+      for (const st of copy.stickers) setImg(st, await cp(st.imagePath));
       await Api.insertFrame(copy);
       toast('تم إنشاء نسخة (خاصة افتراضياً — غيّر الخصوصية متى شئت).', 'success');
       await loadFrames(copy.id);
@@ -910,7 +915,7 @@
      ====================================================== */
   const HERO_DEFAULT = 'assets/frames/codemakers.webp';
 
-  function heroSrc() { return hero.image ? Api.imageUrl(hero.image) : HERO_DEFAULT; }
+  function heroSrc() { return (hero.image && (hero.url || Api.imageUrl(hero.image))) || HERO_DEFAULT; }
 
   function renderHeroBox() {
     const src = heroSrc();
@@ -922,7 +927,7 @@
 
   async function loadHero() {
     try { hero = await Api.getHero(); }
-    catch (e) { console.warn('hero settings:', e); hero = { image: '' }; }
+    catch (e) { console.warn('hero settings:', e); hero = { image: '', url: '' }; }
     renderHeroBox();
   }
 
@@ -949,11 +954,11 @@
       const prep = await prepareImage(file);
       if (!prep) return;
       if (prep.note) toast(prep.note, 'info', 8000);
-      if (prep.size > 45 * 1024 * 1024) throw new Error('صورة الواجهة كبيرة جداً (الحد 45MB) — اختر صورة أصغر.');
+      if (prep.size > 20 * 1024 * 1024) throw new Error('صورة الواجهة كبيرة جداً (الحد 20MB) — اختر صورة أصغر.');
       const path = await Api.uploadImage(prep.blob, prep.ext);
       const old = hero.image;
       await Api.saveHero({ image: path, alt: 'إطار من FRAMEO' });
-      hero = { image: path, alt: 'إطار من FRAMEO' };
+      hero = { image: path, url: Api.imageUrl(path), alt: 'إطار من FRAMEO' };
       if (old && old !== path) Api.removeImages([old]).catch(() => { });
       show('heroModal', false);
       renderHeroBox();
@@ -972,7 +977,7 @@
     const old = hero.image;
     try {
       await Api.saveHero({ image: '' });
-      hero = { image: '' };
+      hero = { image: '', url: '' };
       if (old) Api.removeImages([old]).catch(() => { });
       show('heroModal', false);
       renderHeroBox();
@@ -988,18 +993,14 @@
      كلمة مروري
      ====================================================== */
   async function saveMyPassword() {
-    const p = $('setPass').value, p2 = $('setPass2').value;
-    if (p.length < 10) { toast('كلمة المرور يجب ألا تقل عن 10 أحرف.', 'error'); return; }
-    if (p !== p2) { toast('كلمتا المرور غير متطابقتين.', 'error'); return; }
-    try { await Api.changeOwnPassword(p); toast('تم تغيير كلمة المرور', 'success'); $('settingsModal').hidden = true; $('setPass').value = ''; $('setPass2').value = ''; }
-    catch (e) { toast(errText(e), 'error'); }
+    /* كلمة المرور بقت عند Cloudflare Access — مفيش كلمة سر في الموقع */
+    toast(ERRORS.managed_by_access, 'info', 7000);
   }
 
   /* ======================================================
      ربط الأحداث
      ====================================================== */
   function bindStatic() {
-    $('loginForm').addEventListener('submit', doLogin);
     $('btnLogout').addEventListener('click', logout);
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('btnNewFrame').addEventListener('click', newFrame);
