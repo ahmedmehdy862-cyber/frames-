@@ -697,7 +697,7 @@
 .fc-layer__tags { display: flex; gap: 2px; font-size: 11px; }
 .fc-layer__tags i { font-style: normal; }
 .fc-layer__move { display: flex; gap: 3px; }
-.fc-layer__move button { min-width: 40px; height: 40px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
+.fc-layer__move button { min-width: 44px; height: 44px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
 /* Desktop: the layers panel is a column beside the canvas, not a float over it.
    He treats overlapping elements as a defect, and this panel sits on the artwork. */
 @media (min-width: 901px) {
@@ -717,3 +717,8 @@
   .fc-layer { padding: 9px 10px; }
   .fc-layer__move button { min-width: 44px; height: 44px; }
 }
+
+/* Touch targets: 44px is the floor for anything the thumb has to hit. */
+.editor-body .btn { min-height: 44px; }
+.editor-body .step-pill { min-height: 44px; }
+.editor-body a.logo { min-height: 44px; display: inline-flex; align-items: center; }
