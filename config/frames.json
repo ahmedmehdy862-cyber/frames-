@@ -1,46 +1,5 @@
 [
   {
-    "id": "frame-x25wd",
-    "name": "شهادة نجاح",
-    "visibility": "public",
-    "imagePath": "assets/uploads/fe07230f-d4d3-4d59-9d4b-a337a4ce1a35.webp",
-    "image": "/assets/uploads/fe07230f-d4d3-4d59-9d4b-a337a4ce1a35.webp",
-    "canvasWidth": 1200,
-    "canvasHeight": 1200,
-    "photoArea": {
-      "x": 250,
-      "y": 250,
-      "width": 700,
-      "height": 700
-    },
-    "textColors": [
-      "#FFFFFF",
-      "#FBAE42"
-    ],
-    "text": {
-      "name": {
-        "x": 600,
-        "y": 1025,
-        "fontSize": 41,
-        "fontWeight": "bold",
-        "color": "#ffffff",
-        "align": "center",
-        "label": "الاسم",
-        "placeholder": "أدخل اسمك"
-      }
-    },
-    "stickers": [],
-    "layerOrder": [
-      "layer",
-      "layer-2",
-      "layer-3",
-      "layer-4",
-      "layer-5"
-    ],
-    "layerHidden": [],
-    "layerLocked": []
-  },
-  {
     "id": "midnight-gold",
     "name": "Midnight Gold — شهادة أنيقة",
     "visibility": "public",
