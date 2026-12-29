@@ -698,6 +698,20 @@
 .fc-layer__tags i { font-style: normal; }
 .fc-layer__move { display: flex; gap: 3px; }
 .fc-layer__move button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
+/* Desktop: the layers panel is a column beside the canvas, not a float over it.
+   He treats overlapping elements as a defect, and this panel sits on the artwork. */
+@media (min-width: 901px) {
+  .fc-layers {
+    position: static;
+    order: -1;
+    width: 248px;
+    max-height: none;
+    align-self: stretch;
+    margin: 12px 0 12px 12px;
+  }
+  .fc-layers.is-collapsed { width: 168px; }
+}
+
 @media (max-width: 900px) {
   .fc-layers { top: auto; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 46%; }
   .fc-layer { padding: 9px 10px; }

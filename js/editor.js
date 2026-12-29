@@ -87,7 +87,11 @@ const Editor = (() => {
     const cs = getComputedStyle(area);
     const padBottom = parseFloat(cs.paddingBottom) || 0;
     const gap = 24;
-    const availW = Math.max(area.clientWidth - 12, 50);
+    /* the layers panel is docked beside the canvas on desktop: reserve its width */
+    const layersPanel = document.getElementById('layersPanel');
+    const docked = layersPanel && getComputedStyle(layersPanel).position === 'static';
+    const reserveW = docked ? Math.round(layersPanel.getBoundingClientRect().width) + 24 : 0;
+    const availW = Math.max(area.clientWidth - 12 - reserveW, 50);
     const availH = Math.max(area.clientHeight - padBottom - gap, 50);
     const s = Math.min(availW / fw, availH / fh, 1);
     canvas.setDimensions({ width: Math.floor(fw * s), height: Math.floor(fh * s) });
