@@ -6,7 +6,7 @@
    ======================================== */
 'use strict';
 
-const VERSION = 'frameo-v2.0.5';
+const VERSION = 'frameo-v2.0.6';
 const CORE = 'frameo-core-' + VERSION;
 const RUNTIME = 'frameo-runtime-' + VERSION;
 

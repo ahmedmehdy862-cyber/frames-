@@ -682,17 +682,17 @@
 .fc-layers.is-collapsed .fc-layers__list,
 .fc-layers.is-collapsed .fc-layers__hint { display: none; }
 .fc-layers__list { overflow: auto; min-height: 0; }
-.fc-layers__hint { display: block; color: #8B93A7; font-size: 10px; margin-top: 6px; }
+.fc-layers__hint { display: block; color: #B9B4AA; font-size: 10px; margin-top: 6px; }
 .fc-layer { display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: rgba(255,255,255,.08); border: 1px solid transparent; border-radius: 9px; margin-bottom: 4px; color: #fff; font-size: 12px; cursor: grab; }
 .fc-layer.is-hidden { opacity: .5; }
-.fc-layer.is-locked { border-color: rgba(255,138,0,.5); }
+.fc-layer.is-locked { border-color: rgba(217,164,65,.5); }
 .fc-layer.is-fixed { cursor: default; }
 .fc-layer__icon { flex: none; }
 .fc-layer__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .fc-layer__tags { display: flex; gap: 2px; font-size: 11px; }
 .fc-layer__tags i { font-style: normal; }
 .fc-layer__move { display: flex; gap: 3px; }
-.fc-layer__move button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 7px; background: #fff; color: #0D1020; font-weight: 800; }
+.fc-layer__move button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
 @media (max-width: 900px) {
   .fc-layers { top: auto; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 46%; }
   .fc-layer { padding: 9px 10px; }
