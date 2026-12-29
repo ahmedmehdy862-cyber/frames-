@@ -880,12 +880,14 @@
   async function onFrameImagePicked(e) {
     const file = e.target.files[0]; if (!file) return;
     try {
+      /* الحجم بيتقاس بعد الضغط مش قبله: صورة موبايل 8 ميجا بتطلع webp نص ميجا،
+         فمفيش سبب نرفضها وهي لسه على حالها. */
       const cap = await Api.capabilities().catch(() => null);
-      if (cap && cap.maxBytes && file.size > cap.maxBytes) {
-        throw new Error('too_large_' + Math.round(cap.maxBytes / 1048576));
-      }
       const prep = await prepareImage(file);
       if (!prep) { e.target.value = ''; return; }
+      if (cap && cap.maxBytes && prep.blob.size > cap.maxBytes) {
+        throw new Error('too_large_' + Math.round(cap.maxBytes / 1048576));
+      }
       if (pending) URL.revokeObjectURL(pending.url);
       pending = { ...prep, url: URL.createObjectURL(prep.blob) };
       if (isDraft || !current.imagePath) { $('fW').value = prep.w; $('fH').value = prep.h; }
