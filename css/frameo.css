@@ -474,3 +474,7 @@ body.fx {
 .ctrl-btn--text { white-space: nowrap; }
 .frames-empty { grid-column: 1 / -1; text-align: center; color: #7c7f90; padding: 20px; }
 .mobile-nav__btn--primary { background: var(--fx-grad) !important; color: #fff !important; box-shadow: 0 10px 30px rgba(228,105,59,.3); }
+
+/* An <img> with no src yet (placeholders filled by JS) must not paint a broken
+   glyph or be announced as an image. It appears the moment it has a source. */
+img:not([src]), img[src=""], img[src="null"] { display: none; }

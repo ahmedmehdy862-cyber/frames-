@@ -598,7 +598,7 @@
 }
 
 .ctrl-btn {
-  width: 38px; height: 38px;
+  width: 44px; height: 44px;
   display: flex; align-items: center; justify-content: center;
   background: rgba(233,201,127,0.06);
   color: rgba(233,201,127,0.6);
@@ -683,7 +683,7 @@
 /* ===== لوحة الطبقات في المحرر ===== */
 .fc-layers { position: absolute; top: 12px; inset-inline-start: 12px; z-index: 30; width: min(230px, calc(100% - 24px)); max-height: 70%; display: flex; flex-direction: column; background: rgba(13,16,32,.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.15); border-radius: 14px; padding: 10px; color: #fff; }
 .fc-layers__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
-.fc-layers__toggle { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; font-weight: 800; }
+.fc-layers__toggle { width: 44px; height: 44px; border-radius: 10px; background: rgba(255,255,255,.1); color: #fff; font-weight: 800; }
 .fc-layers.is-collapsed .fc-layers__list,
 .fc-layers.is-collapsed .fc-layers__hint { display: none; }
 .fc-layers__list { overflow: auto; min-height: 0; }
@@ -697,7 +697,7 @@
 .fc-layer__tags { display: flex; gap: 2px; font-size: 11px; }
 .fc-layer__tags i { font-style: normal; }
 .fc-layer__move { display: flex; gap: 3px; }
-.fc-layer__move button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
+.fc-layer__move button { min-width: 40px; height: 40px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
 /* Desktop: the layers panel is a column beside the canvas, not a float over it.
    He treats overlapping elements as a defect, and this panel sits on the artwork. */
 @media (min-width: 901px) {
@@ -715,5 +715,5 @@
 @media (max-width: 900px) {
   .fc-layers { top: auto; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 46%; }
   .fc-layer { padding: 9px 10px; }
-  .fc-layer__move button { min-width: 36px; height: 36px; }
+  .fc-layer__move button { min-width: 44px; height: 44px; }
 }
