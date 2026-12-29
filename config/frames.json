@@ -8,10 +8,10 @@
     "canvasWidth": 1200,
     "canvasHeight": 1200,
     "photoArea": {
-      "x": 877,
-      "y": 881,
-      "width": 748,
-      "height": 748
+      "x": 250,
+      "y": 250,
+      "width": 700,
+      "height": 700
     },
     "textColors": [
       "#FFFFFF",
@@ -19,9 +19,9 @@
     ],
     "text": {
       "name": {
-        "x": 1250,
-        "y": 1873,
-        "fontSize": 72,
+        "x": 600,
+        "y": 1025,
+        "fontSize": 41,
         "fontWeight": "bold",
         "color": "#ffffff",
         "align": "center",
@@ -31,9 +31,11 @@
     },
     "stickers": [],
     "layerOrder": [
-      "photo",
-      "frame",
-      "name"
+      "layer",
+      "layer-2",
+      "layer-3",
+      "layer-4",
+      "layer-5"
     ],
     "layerHidden": [],
     "layerLocked": []
