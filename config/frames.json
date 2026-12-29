@@ -1,7 +1,68 @@
 [
   {
+    "id": "midnight-gold",
+    "name": "Midnight Gold — شهادة أنيقة",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 550,
+      "y": 300,
+      "width": 1400,
+      "height": 1400
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#FBAE42",
+      "#C9A35C"
+    ],
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1890,
+        "fontSize": 96,
+        "fontWeight": "bold",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل الاسم"
+      },
+      "role": {
+        "x": 1250,
+        "y": 2020,
+        "fontSize": 56,
+        "fontWeight": "bold",
+        "color": "#FBAE42",
+        "align": "center",
+        "label": "المسمى أو العضوية",
+        "placeholder": "أدخل المسمى"
+      },
+      "note": {
+        "x": 1250,
+        "y": 2160,
+        "fontSize": 46,
+        "fontWeight": "normal",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "كلمة الشكر",
+        "placeholder": "شكراً وتقديراً"
+      }
+    },
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name",
+      "role",
+      "note"
+    ]
+  },
+  {
     "id": "codemakers",
     "name": "The Code Makers Journey",
+    "visibility": "public",
+    "imagePath": "assets/frames/codemakers.webp",
     "image": "assets/frames/codemakers.webp",
     "canvasWidth": 2500,
     "canvasHeight": 2500,
@@ -15,7 +76,6 @@
       "#FFFFFF",
       "#FBAE42"
     ],
-    "visibility": "public",
     "text": {
       "name": {
         "x": 1250,
@@ -58,64 +118,6 @@
       "name",
       "role",
       "track"
-    ]
-  },
-  {
-    "id": "midnight-gold",
-    "name": "Midnight Gold — شهادة أنيقة",
-    "image": "assets/frames/midnight-gold.webp",
-    "canvasWidth": 2500,
-    "canvasHeight": 2500,
-    "photoArea": {
-      "x": 550,
-      "y": 300,
-      "width": 1400,
-      "height": 1400
-    },
-    "textColors": [
-      "#F3ECDC",
-      "#FBAE42",
-      "#C9A35C"
-    ],
-    "visibility": "public",
-    "text": {
-      "name": {
-        "x": 1250,
-        "y": 1890,
-        "fontSize": 96,
-        "fontWeight": "bold",
-        "color": "#F3ECDC",
-        "align": "center",
-        "label": "الاسم",
-        "placeholder": "أدخل الاسم"
-      },
-      "role": {
-        "x": 1250,
-        "y": 2020,
-        "fontSize": 56,
-        "fontWeight": "bold",
-        "color": "#FBAE42",
-        "align": "center",
-        "label": "المسمى أو العضوية",
-        "placeholder": "أدخل المسمى"
-      },
-      "note": {
-        "x": 1250,
-        "y": 2160,
-        "fontSize": 46,
-        "fontWeight": "normal",
-        "color": "#F3ECDC",
-        "align": "center",
-        "label": "كلمة الشكر",
-        "placeholder": "شكراً وتقديراً"
-      }
-    },
-    "layerOrder": [
-      "photo",
-      "frame",
-      "name",
-      "role",
-      "note"
     ]
   }
 ]
