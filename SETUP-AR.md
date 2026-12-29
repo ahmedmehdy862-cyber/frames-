@@ -70,8 +70,8 @@
 6. بعد الحفظ: من صفحة التطبيق خد **Application Audience (AUD) Tag**.
 7. من **Zero Trust** ← **Settings** ← **Team domain** خد النطاق (شكله `yourteam.cloudflareaccess.com`).
 8. ارجع لـPages ← **Variables** ← ضيف:
-   - `ACCESS_TEAM_DOMAIN` = النطاق من غير `https://`
-   - `ACCESS_AUD` = الـAUD Tag
+   - `ACCESS_AUD` = الـAUD Tag (إلزامي)
+   - `ACCESS_TEAM_DOMAIN` = النطاق من غير `https://` (اختياري — الدالة بتقرأ شهادات التوقيع من نطاق الموقع نفسه لو مش موجود)
 
 ## 6) إعادة النشر والاختبار
 

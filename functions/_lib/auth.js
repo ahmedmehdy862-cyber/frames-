@@ -3,6 +3,13 @@
    Requires env.ACCESS_TEAM_DOMAIN (e.g. "yourteam.cloudflareaccess.com") and env.ACCESS_AUD. */
 let certs = { at: 0, keys: null };
 
+/* Access serves the signing certs on the protected hostname too, so the team
+   domain is optional. Set ACCESS_TEAM_DOMAIN to pin it to the org instead. */
+function certsUrl(env, request) {
+  if (env.ACCESS_TEAM_DOMAIN) return `https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`;
+  return new URL('/cdn-cgi/access/certs', request.url).toString();
+}
+
 const b64urlBytes = (s) => {
   const pad = s.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(pad + '='.repeat((4 - (pad.length % 4)) % 4));
@@ -12,9 +19,9 @@ const b64urlBytes = (s) => {
 };
 const b64urlText = (s) => new TextDecoder().decode(b64urlBytes(s));
 
-async function keys(teamDomain) {
+async function keys(env, request) {
   if (certs.keys && Date.now() - certs.at < 3600 * 1000) return certs.keys;
-  const res = await fetch(`https://${teamDomain}/cdn-cgi/access/certs`);
+  const res = await fetch(certsUrl(env, request));
   if (!res.ok) throw new Error('access_certs_unavailable');
   const data = await res.json();
   const map = {};
@@ -24,7 +31,7 @@ async function keys(teamDomain) {
 }
 
 export async function verifyAccess(request, env) {
-  if (!env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return null;
+  if (!env.ACCESS_AUD) return null;
   const jwt = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!jwt) return null;
   const parts = jwt.split('.');
@@ -40,7 +47,7 @@ export async function verifyAccess(request, env) {
   if (payload.exp && payload.exp * 1000 < Date.now()) return null;
 
   let map;
-  try { map = await keys(env.ACCESS_TEAM_DOMAIN); } catch (e) { return null; }
+  try { map = await keys(env, request); } catch (e) { return null; }
   const jwk = map[header.kid];
   if (!jwk) return null;
 
