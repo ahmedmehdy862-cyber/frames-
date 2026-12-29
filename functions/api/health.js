@@ -5,7 +5,7 @@ import { first } from '../_lib/db.js';
 import { driverName } from '../_lib/storage.js';
 
 export async function onRequestGet({ env }) {
-  const out = { ok: false, db: false, storage: driverName(env), write_token: null, frames: null, repo_mb: null };
+  const out = { ok: false, db: false, storage: driverName(env), write_token: null, frames: null, repo_mb: null, repo_http: null };
 
   try {
     const row = await first(env, 'select count(*) as n from frames');
@@ -26,11 +26,12 @@ export async function onRequestGet({ env }) {
       const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPO, {
         headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, 'user-agent': 'frameo-health' }
       });
+      out.repo_http = res.status;
       if (res.ok) {
         const repo = await res.json();
         out.repo_mb = Math.round((repo.size || 0) / 1024);
       }
-    } catch (e) { /* leave null */ }
+    } catch (e) { out.repo_http = 'error: ' + String(e && e.message || e).slice(0, 60); }
   }
 
   out.ok = out.db && out.write_token !== false && (out.repo_mb === null || out.repo_mb < 800);
