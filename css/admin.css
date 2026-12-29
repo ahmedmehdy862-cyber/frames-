@@ -268,3 +268,6 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .legend-dot { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-inline-end: 6px; vertical-align: -2px; }
 .legend-dot--photo { background: color-mix(in srgb, var(--fx-brand) 45%, transparent); border: 1px dashed var(--fx-brand); }
 .legend-dot--text { background: var(--fx-accent); }
+
+/* داخل بوابة الدخول الزر مسطّح: الهالة كانت تخرج من حدود الكارت */
+.gate .btn, .gate .btn:hover { box-shadow: none; transform: none; }
