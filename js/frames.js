@@ -59,6 +59,13 @@ const FramesManager = (() => {
   function getFrameById(id) { return getVisibleFrames().find(f => f.id === id) || null; }
   function wasPrivateDenied() { return privateDenied; }
 
+  /* رابط مشاركة: إطار واحد بس، جاي من /api/share/:token */
+  function useSharedFrame(frame) {
+    framesData = frame ? [frame] : [];
+    privateFrame = frame || null;
+    privateDenied = false;
+  }
+
   function selectFrame(container, card, frame) {
     if (container) {
       container.querySelectorAll('.frame-card').forEach(c => {
@@ -133,6 +140,6 @@ const FramesManager = (() => {
   return {
     loadFrames, renderFrameCards, markActive,
     getAll, getAllVisible, getVisibleFrames, getFrameById,
-    getSelectedFrame, wasPrivateDenied
+    getSelectedFrame, wasPrivateDenied, useSharedFrame
   };
 })();

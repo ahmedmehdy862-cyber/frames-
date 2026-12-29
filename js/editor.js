@@ -621,12 +621,69 @@ const Editor = (() => {
   function getCanvas() { return canvas; }
   function getFrameConfig() { return frameConfig; }
 
+
+  /* ---------- رابط مشاركة ---------- */
+  async function loadShare(token) {
+    try {
+      const res = await fetch('/api/share/' + encodeURIComponent(token), { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.frame) return data;
+      return { error: data.error || ('http_' + res.status), needs_account: !!data.needs_account };
+    } catch (e) {
+      return { error: 'network' };
+    }
+  }
+
+  const SHARE_ERRORS = {
+    link_not_found: 'الرابط غير صحيح.',
+    link_revoked: 'الرابط ده اتلغى.',
+    link_expired: 'الرابط ده انتهت مدته.',
+    link_exhausted: 'الرابط ده استنفد عدد مرات الفتح المسموح.',
+    account_required: 'الرابط ده محتاج تسجيل دخول الأول.',
+    not_granted: 'الرابط ده مخصص لناس معينة، وحسابك مش منهم.',
+    frame_not_approved: 'الإطار ده لسه ما اتعتمدش للنشر.'
+  };
+
+  function applyShareMode(share) {
+    const ok = share && share.frame;
+    if (!ok) {
+      const msg = SHARE_ERRORS[(share && share.error) || ''] || 'تعذّر فتح الرابط.';
+      App.showToast(msg, 'error', 8000);
+      const grid = document.getElementById('framesGrid');
+      if (grid) grid.innerHTML = '<p class="frames-empty">' + msg + '</p>';
+      return;
+    }
+    /* الإطار واحد، فمفيش داعي لشبكة اختيار */
+    const picker = document.getElementById('framesGrid');
+    if (picker && picker.closest('.panel, .editor-panel, section')) {
+      const wrap = picker.closest('.panel, .editor-panel, section');
+      if (wrap && wrap.id !== 'stepFrame') wrap.hidden = false;
+    }
+    if (share.allow_download === false) {
+      ['btnExportPNG', 'btnExportJPG'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) { b.disabled = true; b.textContent = 'التحميل مش مسموح في الرابط ده'; }
+      });
+    }
+    if (share.max_uses != null) {
+      App.showToast('الرابط ده متاح ' + share.max_uses + ' مرة، واتفتح ' + share.uses + '.', 'info', 5000);
+    }
+  }
+
   function getParam(name){ try{ return new URLSearchParams(location.search).get(name); }catch{ return null; } }
   async function init() {
     cache(); initCanvas(); initUpload();
     initZoom(); initNav();
-    await FramesManager.loadFrames();
+    let share = null;
+    if (window.__SHARE_TOKEN) {
+      share = await loadShare(window.__SHARE_TOKEN);
+      if (share && share.frame) FramesManager.useSharedFrame(share.frame);
+      else FramesManager.useSharedFrame(null);
+    } else {
+      await FramesManager.loadFrames();
+    }
     initFrameSelector();
+    if (window.__SHARE_TOKEN) applyShareMode(share);
 
     const params = new URLSearchParams(location.search);
     const requestedId = params.get('frame');

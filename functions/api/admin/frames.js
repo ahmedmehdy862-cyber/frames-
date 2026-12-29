@@ -7,7 +7,7 @@ import { mirrorPublicFrames } from '../../_lib/mirror.js';
 
 /* the public list lives in git too, so a lost database is not lost frames */
 async function mirror(env) {
-  const rows = await all(env, 'select id,name,visibility,image_path,image_url,config,sort_order,updated_at from frames where visibility = ? order by sort_order asc, updated_at desc', ['public']);
+  const rows = await all(env, 'select id,name,visibility,image_path,image_url,config,sort_order,updated_at from frames where visibility = ? and approved_at is not null order by sort_order asc, updated_at desc', ['public']);
   return mirrorPublicFrames(env, rows);
 }
 
@@ -16,12 +16,12 @@ export async function onRequestGet({ env }) {
   if (!env.DB) return fail('db_not_configured', 500);
   const rows = await all(
     env,
-    'select id,name,visibility,image_path,image_url,file_id,config,sort_order,created_at,updated_at from frames order by sort_order asc, created_at desc'
+    'select id,name,visibility,image_path,image_url,file_id,config,sort_order,created_at,updated_at,approved_at from frames order by sort_order asc, created_at desc'
   );
   return json({ frames: rows.map(r => toAdmin(r, env)) });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, data }) {
   const body = await readJson(request);
   const f = body && body.frame;
   const previousId = body && body.previousId ? String(body.previousId) : '';
@@ -54,11 +54,13 @@ export async function onRequestPost({ request, env }) {
     await run(env, `update frames set ${sets} where id = ?`, [...values, f.id]);
     return json({ ok: true, id: f.id, created: false, mirror: await mirror(env) });
   }
-  const keys = ['id', ...Object.keys(cols)];
+  const keys = ['id', ...Object.keys(cols), 'created_by', 'approved_at', 'approved_by'];
+  const creator = (data && data.admin && data.admin.id) || null;
+  const stamp = now();
   await run(
     env,
     `insert into frames (${keys.join(', ')}, created_at) values (${keys.map(() => '?').join(', ')}, ?)`,
-    [f.id, ...values, now()]
+    [f.id, ...values, creator, stamp, creator, stamp]
   );
   return json({ ok: true, id: f.id, created: true, mirror: await mirror(env) });
 }

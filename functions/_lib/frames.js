@@ -30,7 +30,9 @@ export const toPublic = (r, env) => {
 export const toAdmin = (r, env) => ({
   ...toPublic(r, env),
   file_id: r.file_id || null,
-  created_at: r.created_at
+  created_at: r.created_at,
+  approved: !!r.approved_at,
+  approved_at: r.approved_at || null
 });
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;

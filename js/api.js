@@ -287,6 +287,31 @@ const Api = (() => {
       body: JSON.stringify(payload)
     });
   }
+
+  /* ---------- روابط المشاركة ---------- */
+  async function listShareLinks(frameId) {
+    const data = await req('/api/admin/share-links?frame=' + encodeURIComponent(frameId));
+    return data.links || [];
+  }
+  async function createShareLink(payload) {
+    return req('/api/admin/share-links', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'create', ...payload })
+    });
+  }
+  async function shareLinkAction(payload) {
+    return req('/api/admin/share-links', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload)
+    });
+  }
+  async function shareLinkUses(id) {
+    return req('/api/admin/share-links/' + encodeURIComponent(id) + '/uses');
+  }
+  async function approveFrame(id, action) {
+    return req('/api/admin/frames/' + encodeURIComponent(id), {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action })
+    });
+  }
+
   async function changePassword(current, next) {
     return req('/api/auth/password', {
       method: 'POST',
@@ -302,6 +327,7 @@ const Api = (() => {
     listAll, insertFrame, updateFrame, deleteFrame,
     uploadImage, copyImage, removeImages, capabilities,
     getHero, saveHero,
-    listUsers, adminUsers, listCreatorRequests, decideCreatorRequest, changePassword
+    listUsers, adminUsers, listCreatorRequests, decideCreatorRequest, changePassword,
+    listShareLinks, createShareLink, shareLinkAction, shareLinkUses, approveFrame
   };
 })();

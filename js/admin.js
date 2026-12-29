@@ -278,6 +278,7 @@
     current = JSON.parse(JSON.stringify(f)); isDraft = false; pending = null; dirty = false;
     $('emptyState').hidden = true; $('frameForm').hidden = false;
     fillForm(current); renderList(); drawPreview();
+    loadShares();
   }
 
   /* ======================================================
@@ -1001,6 +1002,7 @@
     isDraft = true; pending = null; dirty = true;
     $('emptyState').hidden = true; $('frameForm').hidden = false;
     fillForm(current); renderList(); drawPreview();
+    loadShares();
   }
 
   /* ======================================================
@@ -1164,6 +1166,124 @@
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
     const b = new Uint32Array(16); crypto.getRandomValues(b);
     return [...b].map(n => chars[n % chars.length]).join('');
+  }
+
+  /* ======================================================
+     روابط المشاركة
+     ====================================================== */
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    try { return new Date(iso).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }); }
+    catch (e) { return String(iso).slice(0, 10); }
+  }
+
+  async function loadShares() {
+    const card = $('shareCard');
+    if (!card) return;
+    if (!current || isDraft) { card.hidden = true; return; }
+    card.hidden = false;
+    $('shareNew').hidden = true;
+    const body = $('sharesBody'); body.textContent = '';
+    const state = $('shareState');
+    state.textContent = 'جارٍ التحميل…';
+    let links = [];
+    try { links = await Api.listShareLinks(current.id); } catch (e) { state.textContent = errText(e); return; }
+
+    state.textContent = current.approved === false
+      ? 'الإطار ده لسه ما اتعتمدش، فمينفعش يتشارك.'
+      : 'كل رابط بيشتغل لوحده: تقدر تلغيه في أي وقت، والاستخدام بيتسجل بالاسم والتاريخ.';
+    $('btnCreateShare').disabled = current.approved === false;
+
+    if (!links.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td'); td.colSpan = 6; td.textContent = 'مفيش روابط لسه.';
+      tr.appendChild(td); body.appendChild(tr); return;
+    }
+    links.forEach(l => {
+      const tr = document.createElement('tr');
+      const td = t => { const c = document.createElement('td'); if (t != null) c.textContent = t; return c; };
+      const dead = !!l.revoked_at || (l.expires_at && l.expires_at <= new Date().toISOString());
+      const label = td((l.label || 'بدون اسم') + (l.revoked_at ? ' (ملغي)' : dead ? ' (منتهي)' : ''));
+      const uses = td(String(l.uses) + (l.max_uses == null ? ' / بلا حد' : ' / ' + l.max_uses));
+      const cond = td([
+        (l.require_account || l.grants.length) ? 'دخول' : 'مفتوح',
+        l.allow_download ? 'تحميل مسموح' : 'بدون تحميل',
+        l.grants.length ? l.grants.length + ' مصرّح لهم' : ''
+      ].filter(Boolean).join(' • '));
+      const act = document.createElement('td'); act.className = 'acc-actions';
+      const mk = (txt, cls, fn, disabled) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn--sm ' + cls; b.textContent = txt; b.disabled = !!disabled;
+        b.addEventListener('click', fn); act.appendChild(b);
+      };
+      mk('سجل', 'btn--ghost', () => showUses(tr, l.id));
+      mk('مصرّح لهم', 'btn--ghost', () => addGrant(l));
+      if (!l.revoked_at) {
+        mk('إلغاء', 'btn--danger', ev => armConfirm(ev.currentTarget, 'تأكيد الإلغاء', async () => {
+          try { await Api.shareLinkAction({ action: 'revoke', id: l.id }); toast('اتلغى الرابط', 'success'); }
+          catch (e) { toast(errText(e), 'error'); }
+          await loadShares();
+        }));
+      }
+      tr.append(label, td(fmtDate(l.created_at)), td(l.expires_at ? fmtDate(l.expires_at) : 'بلا حد'), uses, cond, act);
+      body.appendChild(tr);
+    });
+  }
+
+  async function showUses(row, id) {
+    const next = row.nextElementSibling;
+    if (next && next.dataset.usesFor === id) { next.remove(); return; }
+    let data;
+    try { data = await Api.shareLinkUses(id); } catch (e) { toast(errText(e), 'error'); return; }
+    const tr = document.createElement('tr');
+    tr.dataset.usesFor = id;
+    const td = document.createElement('td'); td.colSpan = 6;
+    if (!data.entries.length) {
+      td.textContent = 'محدش فتح الرابط ده لسه.';
+    } else {
+      const list = document.createElement('div');
+      list.className = 'uses-log';
+      data.entries.forEach(en => {
+        const line = document.createElement('div');
+        const who = en.name || en.email || 'زائر بدون حساب';
+        line.textContent = fmtDate(en.at) + ' — ' + who + (en.event === 'denied' ? ' (اترفض: مش مصرّح له)' : '');
+        list.appendChild(line);
+      });
+      td.appendChild(list);
+    }
+    tr.appendChild(td);
+    row.after(tr);
+  }
+
+  async function addGrant(link) {
+    const email = prompt('البريد المسموح له بالرابط (' + (link.label || 'بدون اسم') + '):');
+    if (!email) return;
+    try { await Api.shareLinkAction({ action: 'grant', id: link.id, email: email.trim() }); toast('اتضاف للقائمة', 'success'); }
+    catch (e) { toast(errText(e), 'error'); }
+    await loadShares();
+  }
+
+  async function createShare(ev) {
+    ev.preventDefault();
+    if (!current || isDraft) return;
+    const btn = $('btnCreateShare'); btn.disabled = true;
+    try {
+      const out = await Api.createShareLink({
+        frame_id: current.id,
+        label: $('shLabel').value.trim(),
+        days: $('shDays').value === '' ? 30 : Number($('shDays').value),
+        max_uses: $('shMax').value === '' ? null : Number($('shMax').value),
+        require_account: $('shAccount').checked,
+        allow_download: $('shDownload').checked
+      });
+      $('shareUrl').value = out.url;
+      $('shareNew').hidden = false;
+      toast('الرابط اتعمل — انسخه دلوقتي', 'success', 6000);
+      $('shareForm').reset();
+      $('shDays').value = 30; $('shDownload').checked = true;
+      await loadShares();
+    } catch (e) { toast(errText(e), 'error'); }
+    finally { btn.disabled = false; }
   }
 
   /* ======================================================
@@ -1331,6 +1451,8 @@
     $('btnCloseSettings').addEventListener('click', () => { $('settingsModal').hidden = true; });
     $('btnSavePass').addEventListener('click', saveMyPassword);
     $('accountForm').addEventListener('submit', createAccount);
+    if ($('shareForm')) $('shareForm').addEventListener('submit', createShare);
+    if ($('btnCopyShare')) $('btnCopyShare').addEventListener('click', () => copyText($('shareUrl').value));
     $('btnGenPass').addEventListener('click', () => { $('accPass').value = genPassword(); $('accPass').type = 'text'; });
     $('btnHeroOpen').addEventListener('click', openHero);
     $('heroFile').addEventListener('change', previewHeroPick);

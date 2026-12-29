@@ -242,6 +242,34 @@
             <div id="textsContainer" style="margin-top:12px"></div>
           </div>
 
+          <div class="admin-card" id="shareCard" hidden>
+            <h3 class="admin-card__title">روابط المشاركة</h3>
+            <p class="admin-hint" id="shareState"></p>
+            <form id="shareForm" autocomplete="off">
+              <div class="admin-grid2">
+                <label>اسم الرابط (للتمييز)<input id="shLabel" class="input" maxlength="80" placeholder="مثلاً: دفعة يناير"></label>
+                <label>الصلاحية بالأيام<input id="shDays" type="number" min="1" max="3650" value="30" class="input"></label>
+              </div>
+              <div class="admin-grid2">
+                <label>أقصى عدد مرات فتح (فاضي = بلا حد)<input id="shMax" type="number" min="1" class="input" placeholder="بلا حد"></label>
+                <div class="row-gap" style="align-items:center">
+                  <label class="check"><input id="shAccount" type="checkbox"> محتاج تسجيل دخول</label>
+                  <label class="check"><input id="shDownload" type="checkbox" checked> يسمح بتحميل الصورة</label>
+                </div>
+              </div>
+              <button id="btnCreateShare" type="submit" class="btn btn--amber">إنشاء رابط</button>
+            </form>
+            <div id="shareNew" class="share-new" hidden>
+              <p>الرابط جاهز — انسخه دلوقتي، مش هيظهر تاني:</p>
+              <div class="row-gap"><input id="shareUrl" class="input" dir="ltr" readonly><button id="btnCopyShare" type="button" class="btn btn--ghost btn--sm">نسخ</button></div>
+            </div>
+            <div class="table-wrap">
+              <table class="acc-table">
+                <thead><tr><th>الاسم</th><th>اتعمل</th><th>بينتهي</th><th>الاستخدام</th><th>الشروط</th><th>إجراءات</th></tr></thead>
+                <tbody id="sharesBody"></tbody>
+              </table>
+            </div>
+          </div>
           <div class="admin-form__actions">
             <button id="btnSave" type="submit" class="btn btn--amber btn--xl">💾 حفظ ونشر</button>
             <button type="button" id="btnDuplicate" class="btn btn--ghost">نسخ</button>
