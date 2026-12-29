@@ -110,11 +110,16 @@
 
 /* === Sidebar — parchment console === */
 .sidebar {
-  background: linear-gradient(165deg, var(--parchment-2) 0%, var(--parchment) 60%, #efe3c8 100%);
-  border-left: 1px solid rgba(201,163,92,0.4);
+  /* The panel is a dark tool surface, not paper. The local token names flip
+     with it, so the headings, cards and upload zone inside follow without
+     every rule being rewritten. */
+  --parchment: var(--surface);
+  --parchment-2: var(--surface-2);
+  --ink: var(--fx-text, #F4F0E8);
+  background: var(--surface);
+  border-left: 1px solid var(--line);
   display: flex; flex-direction: column;
   min-height: 100%;
-  box-shadow: inset -1px 0 0 rgba(255,255,255,0.6);
 }
 
 .sidebar__panel {
@@ -189,10 +194,10 @@
 .upload-zone__icon {
   width: 88px; height: 88px; margin: 0 auto var(--sp-lg);
   border-radius: var(--r-lg);
-  background: linear-gradient(150deg, var(--navy), #062c4a);
-  color: var(--gold-bright);
-  border: 1px solid rgba(201,163,92,0.3);
-  box-shadow: 0 8px 22px rgba(1,73,118,0.3);
+  background: var(--amber);
+  color: var(--on-brand, #170E0A);
+  border: 1px solid var(--line);
+  box-shadow: none;
   display: flex; align-items: center; justify-content: center;
   position: relative; z-index: 1;
 }
@@ -694,6 +699,9 @@
 .fc-layer__move { display: flex; gap: 3px; }
 .fc-layer__move button { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 7px; background: #fff; color: #101114; font-weight: 800; }
 @media (max-width: 900px) {
+  /* the layers bar and the zoom controls both float at the bottom: reserve the
+     room here so fitCanvas() sizes the canvas above them, never underneath */
+  .canvas-area { padding-bottom: calc(188px + env(safe-area-inset-bottom, 0px)); }
   .fc-layers { top: auto; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 46%; }
   .fc-layer { padding: 9px 10px; }
   .fc-layer__move button { min-width: 36px; height: 36px; }
