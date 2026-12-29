@@ -55,7 +55,9 @@
     order: 1;
     flex: 1 1 auto;
     min-height: 58vh;
-    padding-bottom: 88px;
+    /* the layers bar (58px at bottom:78px) and the zoom controls float here:
+       reserve the band so fitCanvas() sizes the frame above them */
+    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
   }
 
   .sidebar {
