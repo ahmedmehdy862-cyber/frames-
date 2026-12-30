@@ -1,5 +1,43 @@
 [
   {
+    "id": "frame-ms91s",
+    "name": "إطار جديد",
+    "visibility": "public",
+    "imagePath": "assets/uploads/5a89fa72-c6b6-49d8-bc08-4eef5209c54a.webp",
+    "image": "/assets/uploads/5a89fa72-c6b6-49d8-bc08-4eef5209c54a.webp",
+    "canvasWidth": 1080,
+    "canvasHeight": 1080,
+    "photoArea": {
+      "x": 184,
+      "y": 201,
+      "width": 748,
+      "height": 748
+    },
+    "textColors": [
+      "#FFFFFF"
+    ],
+    "text": {
+      "name": {
+        "x": 539,
+        "y": 962,
+        "fontSize": 72,
+        "fontWeight": "bold",
+        "color": "#ffffff",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل اسمك"
+      }
+    },
+    "stickers": [],
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name"
+    ],
+    "layerHidden": [],
+    "layerLocked": []
+  },
+  {
     "id": "midnight-gold",
     "name": "Midnight Gold — شهادة أنيقة",
     "visibility": "public",
