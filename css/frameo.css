@@ -266,9 +266,10 @@ body.fx {
   font-size: .82rem; font-weight: 800; box-shadow: 0 16px 40px rgba(0,0,0,.4); white-space: nowrap;
 }
 .fx-badge svg { color: var(--fx-yellow); }
-/* الشارات بره الإطار: قبل كده كانت بتقعد فوقه وتغطّي تصميمه وعنوانه */
-.fx-badge--1 { inset-block-start: 6%; inset-inline-start: -22%; animation: fxFloat 5s ease-in-out infinite; }
-.fx-badge--2 { inset-block-end: 8%; inset-inline-end: -20%; animation: fxFloat 6s ease-in-out -2s infinite; }
+/* الشارات فوق الإطار وتحته، بمسافة حقيقية: قبل كده كانت بتقعد فوق تصميمه وعنوانه */
+.fx-badge--1 { inset-block-start: -58px; inset-inline-start: 6%; animation: fxFloat 5s ease-in-out infinite; }
+.fx-badge--2 { inset-block-end: -58px; inset-inline-end: 4%; animation: fxFloat 6s ease-in-out -2s infinite; }
+.fx-visual { padding-block: 64px; }
 .fx-plate.is-empty { background: linear-gradient(160deg, #141a3d, #0b1030 60%); }
 
 .fx-scroll { position: absolute; inset: auto 50% 18px auto; width: 22px; height: 36px; border: 2px solid var(--fx-line); border-radius: 12px; margin-inline-end: -11px; }
@@ -423,8 +424,8 @@ body.fx {
   .fx-stats { gap: 22px; }
   .fx-stat + .fx-stat::before { inset-inline-end: calc(100% + 11px); }
   .fx-badge { font-size: .74rem; padding: 8px 12px; }
-  .fx-badge--1 { inset-inline-start: -8%; }
-  .fx-badge--2 { inset-inline-end: -8%; }
+  .fx-badge--1 { inset-block-start: -52px; inset-inline-start: 2%; }
+  .fx-badge--2 { inset-block-end: -52px; inset-inline-end: 2%; }
   .fx-hero__sub { margin-top: 26px; }
   .fx-cards, .fx-cards--4, .fx-steps { grid-template-columns: 1fr; }
   .fx-scroll { display: none; }
