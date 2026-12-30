@@ -253,7 +253,7 @@ body.fx {
 .fx-ring--2 { width: min(400px, 76%); animation-duration: 34s; animation-direction: reverse; border-color: rgba(228,105,59,.3); }
 .fx-plate-wrap { position: relative; animation: fxFloat 7s ease-in-out infinite; }
 .fx-plate {
-  position: relative; width: min(360px, 74vw); aspect-ratio: 1; border-radius: 22px; overflow: hidden;
+  position: relative; width: min(430px, 78vw); aspect-ratio: 1; border-radius: 22px; overflow: hidden;
   background: #0b1030; border: 1px solid rgba(255,255,255,.18);
   box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 8px rgba(255,255,255,.05), 0 0 80px rgba(228,105,59,.35);
   transform: rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)); transition: transform .25s ease-out; transform-style: preserve-3d;
@@ -266,8 +266,10 @@ body.fx {
   font-size: .82rem; font-weight: 800; box-shadow: 0 16px 40px rgba(0,0,0,.4); white-space: nowrap;
 }
 .fx-badge svg { color: var(--fx-yellow); }
-.fx-badge--1 { inset-block-start: 10%; inset-inline-start: -6%; animation: fxFloat 5s ease-in-out infinite; }
-.fx-badge--2 { inset-block-end: 12%; inset-inline-end: -6%; animation: fxFloat 6s ease-in-out -2s infinite; }
+/* الشارات بره الإطار: قبل كده كانت بتقعد فوقه وتغطّي تصميمه وعنوانه */
+.fx-badge--1 { inset-block-start: 6%; inset-inline-start: -22%; animation: fxFloat 5s ease-in-out infinite; }
+.fx-badge--2 { inset-block-end: 8%; inset-inline-end: -20%; animation: fxFloat 6s ease-in-out -2s infinite; }
+.fx-plate.is-empty { background: linear-gradient(160deg, #141a3d, #0b1030 60%); }
 
 .fx-scroll { position: absolute; inset: auto 50% 18px auto; width: 22px; height: 36px; border: 2px solid var(--fx-line); border-radius: 12px; margin-inline-end: -11px; }
 .fx-scroll::after { content: ''; position: absolute; inset: 6px 50% auto auto; width: 4px; height: 7px; margin-inline-end: -2px; border-radius: 3px; background: var(--fx-grad); animation: fxScrollDot 1.8s ease-in-out infinite; }
@@ -421,8 +423,8 @@ body.fx {
   .fx-stats { gap: 22px; }
   .fx-stat + .fx-stat::before { inset-inline-end: calc(100% + 11px); }
   .fx-badge { font-size: .74rem; padding: 8px 12px; }
-  .fx-badge--1 { inset-inline-start: -2%; }
-  .fx-badge--2 { inset-inline-end: -2%; }
+  .fx-badge--1 { inset-inline-start: -8%; }
+  .fx-badge--2 { inset-inline-end: -8%; }
   .fx-hero__sub { margin-top: 26px; }
   .fx-cards, .fx-cards--4, .fx-steps { grid-template-columns: 1fr; }
   .fx-scroll { display: none; }

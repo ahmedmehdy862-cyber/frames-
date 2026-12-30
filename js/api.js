@@ -174,8 +174,10 @@ const Api = (() => {
   }
 
   /* ---------- الزوار ---------- */
+  /* قايمة الإطارات بتتخزن 60 ثانية على الحافة، فإطار جديد ممكن ما يظهرش.
+     بنكسر الكاش بالطلب عشان الإطار اللي اتحفظ حالًا يبان. */
   async function listPublic() {
-    const data = await req('/api/frames', { timeout: PUBLIC_TIMEOUT });
+    const data = await req('/api/frames?v=' + Date.now(), { timeout: PUBLIC_TIMEOUT });
     return (data.frames || []).map(toFrame);
   }
 
