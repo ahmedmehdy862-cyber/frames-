@@ -77,6 +77,7 @@ const Api = (() => {
         x: num(t.x, W / 2, -W, W * 2), y: num(t.y, H / 2, -H, H * 2),
         fontSize: num(t.fontSize, 48, 8, 600),
         fontWeight: t.fontWeight === 'normal' ? 'normal' : 'bold',
+        fontFamily: typeof t.fontFamily === 'string' && t.fontFamily ? t.fontFamily.slice(0, 40) : undefined,
         color: /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#FFFFFF',
         align: ['left', 'right', 'center'].includes(t.align) ? t.align : 'center',
         label: String(t.label || k).slice(0, 80),

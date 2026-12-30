@@ -362,6 +362,21 @@
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('تم نسخ الرابط', 'success'), () => prompt('انسخ الرابط:', t));
   }
 
+  /* نفس قايمة خطوط المحرر. الوزن جزء من القيمة لأن DG Bebo ليه ملفين بنفس الاسم. */
+  const FONT_CHOICES = [
+    ['Cairo', 'القاهرة', ''], ['Tajawal', 'تجوال', ''], ['Almarai', 'المراعي', ''],
+    ['Amiri', 'أميري (نسخ)', ''], ['Reem Kufi', 'ريم كوفي', ''], ['Poppins', 'Poppins', ''],
+    ['DG Bebo', 'DG Bebo Bold (بيبو عريض)', 'bold'], ['DG Bebo', 'DG Bebo Thin (بيبو رفيع)', 'normal']
+  ];
+  function fontOptions(cfg) {
+    const fam = cfg && cfg.fontFamily ? String(cfg.fontFamily) : 'Cairo';
+    const w = cfg && cfg.fontWeight === 'normal' ? 'normal' : 'bold';
+    return FONT_CHOICES.map(([value, label, weight]) => {
+      const sel = value === fam && (!weight || weight === w) ? ' selected' : '';
+      return '<option value="' + value + '|' + weight + '"' + sel + '>' + esc(label) + '</option>';
+    }).join('');
+  }
+
   /* ---------- النصوص ---------- */
   function renderTexts(textObj, locks) {
     const c = $('textsContainer'); c.textContent = '';
@@ -382,6 +397,10 @@
       <div class="admin-grid2">
         <label>قيمة ثابتة <small>اتركه فارغاً للسماح بالإدخال</small><input data-field="value" class="input" value="${v(cfg.value)}" maxlength="120"></label>
         <label>خيارات مفصولة بفاصلة<input data-field="options" class="input" value="${v((cfg.options || []).join(', '))}"></label>
+      </div>
+      <div class="admin-grid2">
+        <label>خط النص <small>الخط اللي الإطار بيفتح بيه</small><select data-field="fontFamily" class="input">${fontOptions(cfg)}</select></label>
+        <label>&nbsp;</label>
       </div>
       <div class="admin-grid4">
         <label>X <input data-field="x" type="number" class="input" value="${+cfg.x || 0}"></label>
@@ -656,6 +675,10 @@
       if (!k) return;
       const get = f => { const el = row.querySelector('[data-field="' + f + '"]'); return el ? el.value : ''; };
       const o = { x: +get('x') || 0, y: +get('y') || 0, fontSize: +get('fontSize') || 50, fontWeight: get('fontWeight'), color: get('color') || '#FFFFFF', align: get('align'), label: get('label'), placeholder: get('placeholder') };
+      /* اختيار الخط بيحمل الوزن معاه (DG Bebo Bold / Thin)، ولو مفيش وزن بنسيب اللي في القايمة */
+      const famRaw = String(get('fontFamily') || '');
+      const famParts = famRaw.split('|');
+      if (famParts[0]) { o.fontFamily = famParts[0]; if (famParts[1]) o.fontWeight = famParts[1]; }
       if (get('value')) o.value = get('value');
       const opts = get('options').split(',').map(s => s.trim()).filter(Boolean);
       if (opts.length) o.options = opts;
