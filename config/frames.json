@@ -60,5 +60,35 @@
     ],
     "layerHidden": [],
     "layerLocked": []
+  },
+  {
+    "id": "probe-image-swap",
+    "name": "Probe image swap",
+    "visibility": "public",
+    "imagePath": "assets/uploads/c94ed927-d51d-41a5-84dd-9101e32cf5d1.webp",
+    "image": "/assets/uploads/c94ed927-d51d-41a5-84dd-9101e32cf5d1.webp",
+    "canvasWidth": 1200,
+    "canvasHeight": 1200,
+    "photoArea": {
+      "x": 200,
+      "y": 200,
+      "width": 800,
+      "height": 800
+    },
+    "textColors": [
+      "#FFFFFF"
+    ],
+    "text": {
+      "name": {
+        "x": 600,
+        "y": 1050,
+        "fontSize": 48,
+        "fontWeight": "bold",
+        "color": "#ffffff",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل اسمك"
+      }
+    }
   }
 ]
