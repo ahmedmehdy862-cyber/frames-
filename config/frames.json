@@ -1,10 +1,10 @@
 [
   {
-    "id": "probe-policy",
-    "name": "Probe policy",
+    "id": "probe-one-colour",
+    "name": "Probe one colour",
     "visibility": "public",
-    "imagePath": "assets/uploads/59cbadc9-6d57-4b89-8a44-4f27ad984012.webp",
-    "image": "/assets/uploads/59cbadc9-6d57-4b89-8a44-4f27ad984012.webp",
+    "imagePath": "assets/uploads/50743b24-d993-41f3-981e-c771507591cf.webp",
+    "image": "/assets/uploads/50743b24-d993-41f3-981e-c771507591cf.webp",
     "canvasWidth": 1080,
     "canvasHeight": 1080,
     "photoArea": {
@@ -50,10 +50,10 @@
     "canvasWidth": 1080,
     "canvasHeight": 1080,
     "photoArea": {
-      "x": 184,
-      "y": 201,
-      "width": 748,
-      "height": 748
+      "x": 292,
+      "y": 296,
+      "width": 504,
+      "height": 512
     },
     "textColors": [
       "#FFFFFF"
