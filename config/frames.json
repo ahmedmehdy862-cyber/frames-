@@ -1,5 +1,47 @@
 [
   {
+    "id": "probe-policy",
+    "name": "Probe policy",
+    "visibility": "public",
+    "imagePath": "assets/uploads/59cbadc9-6d57-4b89-8a44-4f27ad984012.webp",
+    "image": "/assets/uploads/59cbadc9-6d57-4b89-8a44-4f27ad984012.webp",
+    "canvasWidth": 1080,
+    "canvasHeight": 1080,
+    "photoArea": {
+      "x": 290,
+      "y": 294,
+      "width": 506,
+      "height": 513
+    },
+    "textColors": [
+      "#FFFFFF",
+      "#FBAE42"
+    ],
+    "colorPolicy": "fixed",
+    "textSizePolicy": "locked",
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1873,
+        "fontSize": 72,
+        "fontWeight": "bold",
+        "color": "#ffffff",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل اسمك",
+        "fontFamily": "Cairo"
+      }
+    },
+    "stickers": [],
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name"
+    ],
+    "layerHidden": [],
+    "layerLocked": []
+  },
+  {
     "id": "frame-ms91s",
     "name": "تحدي ديسمبر بلون تاني",
     "visibility": "public",
