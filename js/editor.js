@@ -21,6 +21,12 @@ const Editor = (() => {
   let stickerObjects = {};     // id -> fabric.Image
   let fieldState = {};         // key -> { text, fontSize, color }
   let frameLayerObjects = [];  // صور طبقات الإطار (role=art)
+  /* الإطار اللي بطبقات: كل طبقة ليها معرّف، والترتيب بييجي من layerOrder
+     مش من ترتيب وصول الصور (الصور بتوصل بالشبكة بأي ترتيب). */
+  let layeredArt = new Map();   // معرّف الطبقة -> fabric.Image
+  let layeredPhotoId = null;    // معرّف طبقة فتحة الصورة
+  let layeredTextIds = {};      // مفتاح النص -> معرّف طبقة النص
+  let layeredOrderIds = [];     // معرّفات الطبقات من تحت لفوق
   let currentStep = 1;
   let frameConfig = null;
 
@@ -169,6 +175,7 @@ const Editor = (() => {
       const scY = pa.height / img.height;
       const sc = Math.max(scX, scY);
 
+      const photoKey = layeredPhotoId || 'photo';
       img.set({
         left: pa.x + pa.width / 2,
         top: pa.y + pa.height / 2,
@@ -176,10 +183,10 @@ const Editor = (() => {
         originY: 'center',
         scaleX: sc,
         scaleY: sc,
-        selectable: !isLayerLocked('photo'),
-        evented: !isLayerLocked('photo'),
-        visible: !isLayerHidden('photo'),
-        hasControls: !isLayerLocked('photo'),
+        selectable: !isLayerLocked(photoKey),
+        evented: !isLayerLocked(photoKey),
+        visible: !isLayerHidden(photoKey),
+        hasControls: !isLayerLocked(photoKey),
         hasBorders: true,
         borderColor: '#5E3BFF',
         cornerColor: '#FF8A00',
@@ -189,6 +196,7 @@ const Editor = (() => {
       });
 
       canvas.add(img);
+      applyPhotoClip();
       restack();
       canvas.renderAll();
       updateZoom(100);
@@ -225,6 +233,15 @@ const Editor = (() => {
   /* إطار بطبقات: كل طبقة أصل لوحده. طبقة role=photo هي فتحة الصورة،
      والطبقات اللي فوقها هي اللي بترسم البرواز فوق صورة المستخدم.
      إطار من غير layers بيمشي على المسار القديم زي ما هو. */
+  /* الرجوع لإطار عادي بعد إطار بطبقات: نفضّي حالة الطبقات عشان الترتيب
+     مايفضلش شايل معرّفات إطار تاني. */
+  function resetLayered() {
+    layeredArt = new Map();
+    layeredPhotoId = null;
+    layeredTextIds = {};
+    layeredOrderIds = [];
+  }
+
   function layeredFrame(frame) {
     return Array.isArray(frame.layers) && frame.layers.length > 0;
   }
@@ -251,20 +268,35 @@ const Editor = (() => {
     Object.values(stickerObjects).forEach(o => canvas.remove(o)); stickerObjects = {};
     Object.values(textObjects).forEach(o => { if (o) canvas.remove(o); }); textObjects = {};
 
+    /* معرّفات الطبقات في ترتيبها المحفوظ، وكل طبقة ليها مكانها في الرسم */
+    resetLayered();
+    layeredOrderIds = order.filter(id => byId.has(id));
+    layeredPhotoId = photoLayer ? photoLayer.id : null;
+    layeredOrderIds.forEach(id => {
+      const l = byId.get(id);
+      if (l && l.role === 'text') layeredTextIds[l.textKey || 'name'] = id;
+    });
+
     const art = order.map(id => byId.get(id)).filter(l => l && l.role === 'art' && l.asset);
     let left = art.length;
 
     function afterLayers() {
-      restack();
+      /* الصور بتضاف بترتيب layerOrder مش بترتيب ما وصلت: الصورة اللي بتوصل
+         متأخرة ماينفعش تقعد فوق الصورة اللي قبلها. */
+      layeredOrderIds.forEach(id => {
+        const img = layeredArt.get(id);
+        if (img && !canvas.contains(img)) canvas.add(img);
+      });
       if (el.canvasEmpty) el.canvasEmpty.style.display = 'none';
       if (el.canvasContainer) el.canvasContainer.style.display = '';
       if (el.canvasControls) el.canvasControls.style.display = '';
-      canvas.renderAll();
-      fitCanvas();
       createTexts(frameConfig);
       buildForm(frameConfig);
       renderLayersPanel();
       if (userImage) repositionImage();
+      restack();
+      fitCanvas();
+      canvas.renderAll();
     }
 
     if (!art.length) { afterLayers(); return; }
@@ -274,11 +306,12 @@ const Editor = (() => {
           img.set({
             left: l.x, top: l.y,
             scaleX: l.w / img.width, scaleY: l.h / img.height,
-            selectable: false, evented: false, hasControls: false, hasBorders: false
+            selectable: false, evented: false, hasControls: false, hasBorders: false,
+            visible: !isLayerHidden(l.id)
           });
           img._layerId = l.id;
+          layeredArt.set(l.id, img);
           frameLayerObjects.push(img);
-          canvas.add(img);
         }
         left -= 1;
         if (left === 0) afterLayers();
@@ -294,6 +327,7 @@ const Editor = (() => {
         'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
       return;
     }
+    resetLayered();
     const src = frame.image;
     fabric.Image.fromURL(src, (img, isError) => {
       if (isError || !img || !img.width) {
@@ -349,6 +383,20 @@ const Editor = (() => {
     }, { crossOrigin: 'anonymous' });
   }
 
+  /* صورة المستخدم بتتقص على فتحة الصورة. الفتحة ثابتة في مكانها على الكانفس
+     والصورة بتتحرك جواها، فالقص مربوط بإحداثيات الكانفس (absolutePositioned).
+     من غير القص، الزيادة اللي بتحصل من ملء الفتحة (cover) بتطلع برّة الفتحة
+     وتغطّي البرواز. */
+  function applyPhotoClip() {
+    if (!userImage) return;
+    const pa = frameConfig && frameConfig.photoArea;
+    if (!pa || !(pa.width > 0) || !(pa.height > 0)) { userImage.clipPath = null; return; }
+    userImage.clipPath = new fabric.Rect({
+      left: pa.x, top: pa.y, width: pa.width, height: pa.height,
+      originX: 'left', originY: 'top', absolutePositioned: true
+    });
+  }
+
   function repositionImage() {
     if (!userImage || !frameConfig) return;
     const pa = frameConfig.photoArea;
@@ -362,6 +410,8 @@ const Editor = (() => {
       originX: 'center', originY: 'center',
       scaleX: sc, scaleY: sc
     });
+    applyPhotoClip();
+    restack();
     canvas.renderAll();
   }
 
@@ -377,16 +427,37 @@ const Editor = (() => {
     const keys = Object.keys(frameConfig?.text||{});
     return ['photo','frame', ...keys, ...Object.keys(frameConfig?.stickers||[]).map((_,i)=> frameConfig.stickers[i].id)];
   }
+  /* الكائن اللي بيمثل طبقة معيّنة في إطار بطبقات: صورة طبقة رسم، أو صورة
+     المستخدم في طبقة فتحة الصورة، أو كائن النص في طبقة نص. */
+  function layeredObjectFor(id) {
+    const art = layeredArt.get(id);
+    if (art) return art;
+    if (id === layeredPhotoId) return userImage;
+    const key = Object.keys(layeredTextIds).find(k => layeredTextIds[k] === id);
+    return key ? (textObjects[key] || null) : null;
+  }
+
   function restack() {
-    const order = getLayerOrder();
-    // map id -> object
-    const map = { photo: userImage, frame: frameImage };
-    Object.entries(textObjects).forEach(([k,v])=> map[k]=v);
-    Object.entries(stickerObjects).forEach(([k,v])=> map[k]=v);
-    // send in order bottom->top: bringToFront sequentially
-    order.forEach(id=>{ const obj = map[id]; if(obj && canvas.contains(obj)) canvas.bringToFront(obj); });
-    // for any objects not in order (e.g., newly added), bring them front
-    Object.values(map).forEach(obj=>{ if(obj && canvas.contains(obj) && !order.includes(obj._layerId)) canvas.bringToFront(obj); });
+    const stack = [];
+    if (layeredOrderIds.length) {
+      /* إطار بطبقات: الترتيب المحفوظ هو الحكم، والصورة بتقعد بين طبقات
+         الإطار اللي فوقها واللي تحتها زي ما التصميم بيقول. */
+      layeredOrderIds.forEach(id => {
+        const obj = layeredObjectFor(id);
+        if (obj) stack.push(obj);
+      });
+      Object.entries(textObjects).forEach(([k, o]) => { if (o && !layeredTextIds[k]) stack.push(o); });
+      Object.values(stickerObjects).forEach(o => { if (o) stack.push(o); });
+    } else {
+      const order = getLayerOrder();
+      const map = { photo: userImage, frame: frameImage };
+      Object.entries(textObjects).forEach(([k,v])=> map[k]=v);
+      Object.entries(stickerObjects).forEach(([k,v])=> map[k]=v);
+      order.forEach(id=>{ const obj = map[id]; if(obj) stack.push(obj); });
+      Object.values(map).forEach(obj=>{ if(obj && !order.includes(obj._layerId)) stack.push(obj); });
+    }
+    /* من تحت لفوق: كل واحد بيتقدّم للأمام بالترتيب */
+    stack.forEach(obj => { if (canvas.contains(obj)) canvas.bringToFront(obj); });
   }
 
   /* ===== FIELD HELPERS ===== */
@@ -778,7 +849,13 @@ const Editor = (() => {
     // show from top to bottom for intuitive editing
     [...order].reverse().forEach(id=>{
       let label=id, icon='T';
-      if(id==='photo'){ label='الصورة'; icon='🧑'; }
+      const lay=(frameConfig.layers||[]).find(l=>l && l.id===id);
+      if(lay){
+        /* اسم الطبقة زي ما هو في ملف التصميم بدل layer-1..layer-5 */
+        label=lay.name || id;
+        icon=lay.role==='photo' ? '🧑' : (lay.role==='text' ? 'T' : '🎨');
+      }
+      else if(id==='photo'){ label='الصورة'; icon='🧑'; }
       else if(id==='frame'){ label='الإطار'; icon='🖼️'; }
       else if((frameConfig.stickers||[]).some(x=>x.id===id)){ const s=frameConfig.stickers.find(x=>x.id===id); label=s? s.name : id; icon='⭐'; }
       else if(frameConfig.text && frameConfig.text[id] && frameConfig.text[id].label){ label=frameConfig.text[id].label; }
