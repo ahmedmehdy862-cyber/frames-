@@ -13,13 +13,31 @@
     return plate ? plate.querySelector('img') : null;
   }
 
+  /* بنحمّل الصورة الأول وبنبدّلها بس لما تنجح. لو فشلت (404، شبكة، أي حاجة)
+     بنشيل الـimg ونسيب البلاطة بتدرّجها: مفيش أيقونة صورة مكسورة ولا نص بديل. */
   function apply(value) {
     const path = value && String(value.url || value.image || '');
     const img = heroImage();
-    if (!path || !img) return;
+    if (!path || !img) { fallback(); return; }
     const src = isAbsolute(path) ? path : '/' + path;
-    if (img.getAttribute('src') !== src) img.src = src;
-    if (value.alt) img.alt = String(value.alt).slice(0, 120);
+    if (img.getAttribute('src') === src && img.complete && img.naturalWidth) return;
+    const probe = new Image();
+    probe.decoding = 'async';
+    probe.onload = () => {
+      img.src = src;
+      if (value.alt) img.alt = String(value.alt).slice(0, 120);
+      const plate = document.getElementById('heroPlate');
+      if (plate) plate.classList.remove('is-empty');
+    };
+    probe.onerror = () => fallback();
+    probe.src = src;
+  }
+
+  function fallback() {
+    const img = heroImage();
+    if (img) img.remove();
+    const plate = document.getElementById('heroPlate');
+    if (plate) plate.classList.add('is-empty');
   }
 
   /* أحدث إطار عام هو صورة الواجهة. الإعداد اليدوي (hero) بيغلب لو موجود، ولو
@@ -53,10 +71,7 @@
     const frame = await newestFrame();
     if (frame) { apply({ url: frame.image, alt: frame.name }); return; }
     /* مفيش إطارات: بنخفي الصورة ونسيب بلاطة الواجهة بلونها */
-    const img = heroImage();
-    if (img) img.remove();
-    const plate = document.getElementById('heroPlate');
-    if (plate) plate.classList.add('is-empty');
+    fallback();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load);
