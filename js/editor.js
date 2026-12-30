@@ -527,6 +527,20 @@ const Editor = (() => {
       canvas.add(t);
     });
     canvas.renderAll();
+    /* الخط لازم يكون محمّل قبل الرسم. لو الإطار محفوظ بخط ويب، الكانفس بيرسم
+       بخط النظام لحد ما الخط يوصل، فبنستنى الخط ونعيد الحساب والرسم. */
+    if (document.fonts && document.fonts.load) {
+      const jobs = [];
+      Object.values(textObjects).forEach(t => {
+        if (!t) return;
+        const spec = (t.fontWeight === 'bold' ? '700' : '400') + ' ' + Math.round(t.fontSize || 42) + 'px "' + t.fontFamily + '"';
+        jobs.push(document.fonts.load(spec).catch(() => {}));
+      });
+      if (jobs.length) Promise.all(jobs).then(() => {
+        Object.values(textObjects).forEach(t => { if (t && t.initDimensions) t.initDimensions(); });
+        canvas.renderAll();
+      });
+    }
   }
 
   function updateText(key, val) {
@@ -534,13 +548,17 @@ const Editor = (() => {
   }
 
   /* ===== DYNAMIC FORM ===== */
+  /* weight: الوزن اللي بيتختار مع الخط. DG Bebo ليه ملفين (Bold و Thin) بنفس
+     اسم العائلة، فالوزن هو اللي بيفرّق بينهم. */
   const FONT_FAMILIES = [
     { value: 'Cairo', label: 'القاهرة' },
     { value: 'Tajawal', label: 'تجوال' },
     { value: 'Almarai', label: 'المراعي' },
     { value: 'Amiri', label: 'أميري (نسخ)' },
     { value: 'Reem Kufi', label: 'ريم كوفي' },
-    { value: 'Poppins', label: 'Poppins' }
+    { value: 'Poppins', label: 'Poppins' },
+    { value: 'DG Bebo', label: 'DG Bebo Bold (بيبو عريض)', weight: 'bold' },
+    { value: 'DG Bebo', label: 'DG Bebo Thin (بيبو رفيع)', weight: 'normal' }
   ];
 
   /* الخط بيتحمّل وقت ما يختاره المستخدم بس، وقبل الرسم على الكانفس */
@@ -671,17 +689,21 @@ const Editor = (() => {
       const fontSel = document.createElement('select');
       fontSel.className = 'form-input'; fontSel.id = inputId + '-font';
       fontSel.disabled = lock.font;
-      FONT_FAMILIES.forEach(f => {
+      FONT_FAMILIES.forEach((f, i) => {
         const o = document.createElement('option');
-        o.value = f.value; o.textContent = f.label;
+        o.value = String(i); o.textContent = f.label;
         o.style.fontFamily = f.value;
-        if (f.value === st.fontFamily) o.selected = true;
+        if (f.weight) o.style.fontWeight = f.weight;
+        if (f.value === st.fontFamily && (!f.weight || f.weight === (st.fontWeight || cfg.fontWeight || 'bold'))) o.selected = true;
         fontSel.appendChild(o);
       });
       fontSel.addEventListener('change', async () => {
-        st.fontFamily = fontSel.value;
-        await ensureFont(st.fontFamily, cfg.fontWeight, st.fontSize);
-        applyText(key, { fontFamily: st.fontFamily });
+        const pick = FONT_FAMILIES[+fontSel.value] || FONT_FAMILIES[0];
+        st.fontFamily = pick.value;
+        const props = { fontFamily: pick.value };
+        if (pick.weight) { st.fontWeight = pick.weight; props.fontWeight = pick.weight; }
+        await ensureFont(pick.value, st.fontWeight || cfg.fontWeight, st.fontSize);
+        applyText(key, props);
       });
       fontGroup.appendChild(fontLab); fontGroup.appendChild(fontSel);
       el.textForm.appendChild(fontGroup);
