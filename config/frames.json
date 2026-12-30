@@ -1,5 +1,48 @@
 [
   {
+    "id": "probe-set-colours",
+    "name": "Probe set colours",
+    "visibility": "public",
+    "imagePath": "assets/uploads/e24954ca-57e3-47a9-ac74-1044b11a2838.webp",
+    "image": "/assets/uploads/e24954ca-57e3-47a9-ac74-1044b11a2838.webp",
+    "canvasWidth": 1080,
+    "canvasHeight": 1080,
+    "photoArea": {
+      "x": 290,
+      "y": 294,
+      "width": 506,
+      "height": 513
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#DBA53F",
+      "#FFFFFF"
+    ],
+    "colorPolicy": "set",
+    "textSizePolicy": "open",
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1873,
+        "fontSize": 72,
+        "fontWeight": "bold",
+        "color": "#ffffff",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل اسمك",
+        "fontFamily": "Cairo"
+      }
+    },
+    "stickers": [],
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name"
+    ],
+    "layerHidden": [],
+    "layerLocked": []
+  },
+  {
     "id": "probe-one-colour",
     "name": "Probe one colour",
     "visibility": "public",
