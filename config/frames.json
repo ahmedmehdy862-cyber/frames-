@@ -119,5 +119,248 @@
       "role",
       "track"
     ]
+  },
+  {
+    "id": "probe-fixed",
+    "name": "Probe — لون واحد",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 550,
+      "y": 300,
+      "width": 1400,
+      "height": 1400
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#FBAE42",
+      "#C9A35C"
+    ],
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1890,
+        "fontSize": 96,
+        "fontWeight": "bold",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل الاسم"
+      },
+      "role": {
+        "x": 1250,
+        "y": 2020,
+        "fontSize": 56,
+        "fontWeight": "bold",
+        "color": "#FBAE42",
+        "align": "center",
+        "label": "المسمى أو العضوية",
+        "placeholder": "أدخل المسمى"
+      },
+      "note": {
+        "x": 1250,
+        "y": 2160,
+        "fontSize": 46,
+        "fontWeight": "normal",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "كلمة الشكر",
+        "placeholder": "شكراً وتقديراً"
+      }
+    },
+    "colorPolicy": "fixed",
+    "textSizePolicy": "open",
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name",
+      "role",
+      "note"
+    ]
+  },
+  {
+    "id": "probe-set",
+    "name": "Probe — مجموعة ألوان",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 550,
+      "y": 300,
+      "width": 1400,
+      "height": 1400
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#DBA53F",
+      "#FFFFFF"
+    ],
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1890,
+        "fontSize": 96,
+        "fontWeight": "bold",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل الاسم"
+      },
+      "role": {
+        "x": 1250,
+        "y": 2020,
+        "fontSize": 56,
+        "fontWeight": "bold",
+        "color": "#FBAE42",
+        "align": "center",
+        "label": "المسمى أو العضوية",
+        "placeholder": "أدخل المسمى"
+      },
+      "note": {
+        "x": 1250,
+        "y": 2160,
+        "fontSize": 46,
+        "fontWeight": "normal",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "كلمة الشكر",
+        "placeholder": "شكراً وتقديراً"
+      }
+    },
+    "colorPolicy": "set",
+    "textSizePolicy": "open",
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name",
+      "role",
+      "note"
+    ]
+  },
+  {
+    "id": "probe-all",
+    "name": "Probe — كل الألوان",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 550,
+      "y": 300,
+      "width": 1400,
+      "height": 1400
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#FBAE42",
+      "#C9A35C"
+    ],
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1890,
+        "fontSize": 96,
+        "fontWeight": "bold",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل الاسم"
+      },
+      "role": {
+        "x": 1250,
+        "y": 2020,
+        "fontSize": 56,
+        "fontWeight": "bold",
+        "color": "#FBAE42",
+        "align": "center",
+        "label": "المسمى أو العضوية",
+        "placeholder": "أدخل المسمى"
+      },
+      "note": {
+        "x": 1250,
+        "y": 2160,
+        "fontSize": 46,
+        "fontWeight": "normal",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "كلمة الشكر",
+        "placeholder": "شكراً وتقديراً"
+      }
+    },
+    "colorPolicy": "all",
+    "textSizePolicy": "open",
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name",
+      "role",
+      "note"
+    ]
+  },
+  {
+    "id": "probe-lockedsize",
+    "name": "Probe — حجم مقفول",
+    "visibility": "public",
+    "imagePath": "assets/frames/midnight-gold.webp",
+    "image": "assets/frames/midnight-gold.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 550,
+      "y": 300,
+      "width": 1400,
+      "height": 1400
+    },
+    "textColors": [
+      "#F3ECDC",
+      "#FFFFFF"
+    ],
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1890,
+        "fontSize": 96,
+        "fontWeight": "bold",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل الاسم"
+      },
+      "role": {
+        "x": 1250,
+        "y": 2020,
+        "fontSize": 56,
+        "fontWeight": "bold",
+        "color": "#FBAE42",
+        "align": "center",
+        "label": "المسمى أو العضوية",
+        "placeholder": "أدخل المسمى"
+      },
+      "note": {
+        "x": 1250,
+        "y": 2160,
+        "fontSize": 46,
+        "fontWeight": "normal",
+        "color": "#F3ECDC",
+        "align": "center",
+        "label": "كلمة الشكر",
+        "placeholder": "شكراً وتقديراً"
+      }
+    },
+    "colorPolicy": "set",
+    "textSizePolicy": "locked",
+    "layerOrder": [
+      "photo",
+      "frame",
+      "name",
+      "role",
+      "note"
+    ]
   }
 ]

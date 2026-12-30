@@ -590,6 +590,33 @@ const Editor = (() => {
     return { size: !!l.size, font: !!l.font, color: !!l.color, position: !!l.position };
   }
 
+  /* سياسة اللون: الإطار بيحدد إيه المتاح للزائر — لون واحد، مجموعة محددة، أو كل
+     الألوان. الإعداد الجديد colorPolicy هو الحكم، ولو مش موجود (إطار قديم) بنقرأ
+     قفل اللون القديم عشان الإطارات المحفوظة قبل كده تفضل زي ما هي. */
+  function colorPolicyFor(frame, key) {
+    const locked = lockFor(frame, key).color;
+    const p = frame && frame.colorPolicy;
+    if (locked) return 'fixed';
+    return (p === 'fixed' || p === 'set' || p === 'all') ? p : 'all';
+  }
+
+  function textSizePolicyFor(frame, key) {
+    const locked = lockFor(frame, key).size;
+    const p = frame && frame.textSizePolicy;
+    if (locked) return 'locked';
+    return (p === 'locked' || p === 'open') ? p : 'open';
+  }
+
+  /* مدى الحجم المسموح للزائر: نسبة من الحجم اللي المصمم حدده، ومحدود بارتفاع
+     الكانفس عشان التكبير ما يكسّرش تخطيط الإطار. */
+  function sizeRangeFor(frame, base) {
+    const b = Number(base) > 0 ? Number(base) : 42;
+    const h = Number(frame && frame.canvasHeight) || 1080;
+    const lo = Math.max(8, Math.round(b * 0.4));
+    const hi = Math.min(Math.round(b * 2.2), Math.round(h * 0.2));
+    return { min: lo, max: Math.max(lo + 1, hi) };
+  }
+
   function applyText(key, props) {
     const t = textObjects[key];
     if (t) { t.set(props); canvas.renderAll(); }
@@ -655,28 +682,42 @@ const Editor = (() => {
       const sizeLab = document.createElement('label');
       sizeLab.className = 'form-label';
       sizeLab.setAttribute('for', inputId + '-size');
-      sizeLab.textContent = 'حجم خط ' + label + (lock.size ? ' (مقفول)' : '');
-      const sizeRow = document.createElement('div');
-      sizeRow.className = 'range-row';
-      const range = document.createElement('input');
-      range.type = 'range'; range.className = 'form-range';
-      range.id = inputId + '-size';
-      range.min = 12; range.max = 160; range.value = st.fontSize;
-      range.disabled = lock.size;
-      const num = document.createElement('input');
-      num.type = 'number'; num.className = 'form-number';
-      num.min = 12; num.max = 160; num.value = st.fontSize;
-      num.disabled = lock.size;
-      num.setAttribute('aria-label', 'حجم خط ' + label + ' بالبكسل');
-      const setSize = v => {
-        const n = Math.max(12, Math.min(160, Math.round(v || 0)));
-        st.fontSize = n; range.value = n; num.value = n;
-        applyText(key, { fontSize: n });
-      };
-      range.addEventListener('input', () => setSize(+range.value));
-      num.addEventListener('change', () => setSize(+num.value));
-      sizeRow.appendChild(range); sizeRow.appendChild(num);
-      sizeGroup.appendChild(sizeLab); sizeGroup.appendChild(sizeRow);
+      const sizePolicy = textSizePolicyFor(frame, key);
+      const sizeLocked = sizePolicy === 'locked';
+      const limits = sizeRangeFor(frame, cfg.fontSize || st.fontSize);
+      sizeLab.textContent = 'حجم خط ' + label + (sizeLocked ? ' (مقفول)' : '');
+      sizeGroup.appendChild(sizeLab);
+      if (sizeLocked) {
+        /* الحجم مقفول: بنوريه كرقم ثابت، من غير سلايدر يشدّ الزائر على الفاضي */
+        const fixed = document.createElement('div');
+        fixed.className = 'form-static';
+        fixed.textContent = st.fontSize + ' px — الحجم مقفول في الإطار';
+        sizeGroup.appendChild(fixed);
+      } else {
+        const sizeRow = document.createElement('div');
+        sizeRow.className = 'range-row';
+        const range = document.createElement('input');
+        range.type = 'range'; range.className = 'form-range';
+        range.id = inputId + '-size';
+        range.min = limits.min; range.max = limits.max; range.value = st.fontSize;
+        const num = document.createElement('input');
+        num.type = 'number'; num.className = 'form-number';
+        num.min = limits.min; num.max = limits.max; num.value = st.fontSize;
+        num.setAttribute('aria-label', 'حجم خط ' + label + ' بالبكسل');
+        const setSize = v => {
+          const n = Math.max(limits.min, Math.min(limits.max, Math.round(v || 0)));
+          st.fontSize = n; range.value = n; num.value = n;
+          applyText(key, { fontSize: n });
+        };
+        range.addEventListener('input', () => setSize(+range.value));
+        num.addEventListener('change', () => setSize(+num.value));
+        sizeRow.appendChild(range); sizeRow.appendChild(num);
+        sizeGroup.appendChild(sizeRow);
+        const hint = document.createElement('small');
+        hint.className = 'form-hint';
+        hint.textContent = 'من ' + limits.min + ' إلى ' + limits.max + ' px';
+        sizeGroup.appendChild(hint);
+      }
       el.textForm.appendChild(sizeGroup);
 
       /* --- الخط --- */
@@ -713,7 +754,9 @@ const Editor = (() => {
       colorGroup.className = 'form-group';
       const colorLab = document.createElement('label');
       colorLab.className = 'form-label';
-      colorLab.textContent = 'لون ' + label + (lock.color ? ' (مقفول)' : '');
+      const policy = colorPolicyFor(frame, key);
+      const colorLocked = lock.color || policy === 'fixed';
+      colorLab.textContent = 'لون ' + label + (colorLocked ? ' (مقفول)' : '');
 
       const palette = document.createElement('div');
       palette.className = 'color-row';
@@ -723,13 +766,13 @@ const Editor = (() => {
       const wheel = document.createElement('input');
       wheel.type = 'color'; wheel.className = 'color-wheel';
       wheel.value = /^#[0-9A-Fa-f]{6}$/.test(st.color) ? st.color : '#FFFFFF';
-      wheel.disabled = lock.color;
+      wheel.disabled = colorLocked;
       wheel.setAttribute('aria-label', 'عجلة ألوان ' + label);
 
       const hexInput = document.createElement('input');
       hexInput.type = 'text'; hexInput.className = 'form-input form-input--hex';
       hexInput.dir = 'ltr'; hexInput.maxLength = 7; hexInput.value = String(st.color).toUpperCase();
-      hexInput.disabled = lock.color;
+      hexInput.disabled = colorLocked;
       hexInput.setAttribute('aria-label', 'كود اللون ' + label);
 
       const recents = document.createElement('div');
@@ -744,7 +787,7 @@ const Editor = (() => {
           b.type = 'button'; b.className = 'color-dot color-dot--sm';
           b.style.background = c; b.title = c;
           b.setAttribute('aria-label', 'لون استخدمته قبل كده: ' + c);
-          b.disabled = lock.color;
+          b.disabled = colorLocked;
           b.addEventListener('click', () => paint(c));
           recents.appendChild(b);
         });
@@ -764,7 +807,12 @@ const Editor = (() => {
         renderRecents();
       };
 
-      (frame.textColors || ['#FFFFFF']).forEach(color => {
+      /* الألوان المتاحة للزائر حسب سياسة الإطار: لون واحد = لون الحقل نفسه،
+         مجموعة = ألوان الإطار، كل الألوان = نفس القايمة كنقطة بداية + العجلة. */
+      const paletteColors = policy === 'fixed'
+        ? [st.color]
+        : ((frame.textColors && frame.textColors.length) ? frame.textColors : [st.color]);
+      paletteColors.forEach(color => {
         const dot = document.createElement('button');
         dot.type = 'button';
         dot.className = 'color-dot' + (String(color).toUpperCase() === String(st.color).toUpperCase() ? ' active' : '');
@@ -773,7 +821,7 @@ const Editor = (() => {
         if (String(color).toUpperCase() === '#FFFFFF') dot.style.border = '2px solid #ccc';
         dot.setAttribute('aria-label', 'لون ' + label + ': ' + color);
         dot.setAttribute('aria-pressed', String(color).toUpperCase() === String(st.color).toUpperCase() ? 'true' : 'false');
-        dot.disabled = lock.color;
+        dot.disabled = colorLocked;
         dot.addEventListener('click', () => paint(color));
         palette.appendChild(dot);
       });
@@ -796,8 +844,22 @@ const Editor = (() => {
 
       colorGroup.appendChild(colorLab);
       colorGroup.appendChild(palette);
-      colorGroup.appendChild(pickRow);
-      colorGroup.appendChild(recents);
+      /* العجلة والكود والألوان الأخيرة بتظهر بس لما الإطار يسمح بكل الألوان.
+         مع لون واحد أو مجموعة محددة، الزائر بيشوف اللي مسموح له بس. */
+      if (!colorLocked && policy === 'all') {
+        colorGroup.appendChild(pickRow);
+        colorGroup.appendChild(recents);
+      } else if (colorLocked) {
+        const note = document.createElement('small');
+        note.className = 'form-hint';
+        note.textContent = 'اللون مقفول في الإطار';
+        colorGroup.appendChild(note);
+      } else {
+        const note = document.createElement('small');
+        note.className = 'form-hint';
+        note.textContent = 'الألوان دي بس متاحة في الإطار';
+        colorGroup.appendChild(note);
+      }
       el.textForm.appendChild(colorGroup);
 
       const div = document.createElement('div');

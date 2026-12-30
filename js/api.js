@@ -101,6 +101,8 @@ const Api = (() => {
       },
       textColors: Array.isArray(c.textColors) && c.textColors.length
         ? c.textColors.filter(x => /^#[0-9a-fA-F]{3,8}$/.test(x)).slice(0, 12) : ['#FFFFFF'],
+      colorPolicy: ['all', 'set', 'fixed'].includes(c.colorPolicy) ? c.colorPolicy : undefined,
+      textSizePolicy: ['open', 'locked'].includes(c.textSizePolicy) ? c.textSizePolicy : undefined,
       text,
       stickers: Array.isArray(c.stickers) ? c.stickers.map(s => ({
         id: String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40),
@@ -159,6 +161,8 @@ const Api = (() => {
       config: {
         canvasWidth: f.canvasWidth, canvasHeight: f.canvasHeight,
         photoArea: f.photoArea, textColors: f.textColors, text: f.text,
+        colorPolicy: f.colorPolicy || 'all',
+        textSizePolicy: f.textSizePolicy || 'open',
         stickers: (f.stickers || []).map(s => ({ id: s.id, name: s.name, image: s.imagePath, x: s.x, y: s.y, w: s.w, h: s.h })),
         layerOrder: f.layerOrder,
         layerHidden: f.layerHidden || [],

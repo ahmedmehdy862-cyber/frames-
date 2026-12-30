@@ -299,6 +299,8 @@
     $('pW').value = f.photoArea ? f.photoArea.width : 500;
     $('pH').value = f.photoArea ? f.photoArea.height : 500;
     $('fColors').value = (f.textColors || []).join(', ');
+    if ($('fColorPolicy')) $('fColorPolicy').value = ['all', 'set', 'fixed'].includes(f.colorPolicy) ? f.colorPolicy : 'all';
+    if ($('fTextSizePolicy')) $('fTextSizePolicy').value = ['open', 'locked'].includes(f.textSizePolicy) ? f.textSizePolicy : 'open';
     hiddenLayers = Array.isArray(f.layerHidden) ? [...f.layerHidden] : [];
     lockedLayers = Array.isArray(f.layerLocked) ? [...f.layerLocked] : [];
     selectedLayer = null;
@@ -679,6 +681,8 @@
       canvasHeight: +$('fH').value || 2500,
       photoArea: derivedPhotoArea(),
       textColors: colors.length ? colors : ['#FFFFFF'],
+      colorPolicy: $('fColorPolicy') ? $('fColorPolicy').value : 'all',
+      textSizePolicy: $('fTextSizePolicy') ? $('fTextSizePolicy').value : 'open',
       text: base.text, stickers: base.stickers, locks,
       layers: frameLayers.length ? frameLayers : undefined,
       layerOrder: frameLayers.length ? frameLayers.map(l => l.id) : (forLayers ? undefined : layerOrderFromDOM()),
@@ -1031,7 +1035,7 @@
     current = {
       id, name: 'إطار جديد', visibility: 'public', imagePath: '', image: '',
       canvasWidth: 2500, canvasHeight: 2500, photoArea: { x: 877, y: 881, width: 748, height: 748 },
-      textColors: ['#FFFFFF', '#FBAE42'],
+      textColors: ['#FFFFFF', '#FBAE42'], colorPolicy: 'all', textSizePolicy: 'open',
       text: { name: { x: 1250, y: 1873, fontSize: 72, fontWeight: 'bold', color: '#FFFFFF', align: 'center', label: 'الاسم', placeholder: 'أدخل اسمك' } },
       stickers: [], layerOrder: undefined, layerHidden: [], layerLocked: [], sortOrder: 0
     };

@@ -25,6 +25,8 @@ const editorFrame = (row, resolve) => {
     canvasHeight: c.canvasHeight,
     photoArea: c.photoArea,
     textColors: c.textColors,
+    colorPolicy: c.colorPolicy,
+    textSizePolicy: c.textSizePolicy,
     text: c.text,
     stickers,
     layers,
