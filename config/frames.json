@@ -24,7 +24,7 @@
         "y": 1890,
         "fontSize": 96,
         "fontWeight": "bold",
-        "color": "#F3ECDC",
+        "color": "#f3ecdc",
         "align": "center",
         "label": "الاسم",
         "placeholder": "أدخل الاسم"
@@ -34,7 +34,7 @@
         "y": 2020,
         "fontSize": 56,
         "fontWeight": "bold",
-        "color": "#FBAE42",
+        "color": "#fbae42",
         "align": "center",
         "label": "المسمى أو العضوية",
         "placeholder": "أدخل المسمى"
@@ -44,18 +44,21 @@
         "y": 2160,
         "fontSize": 46,
         "fontWeight": "normal",
-        "color": "#F3ECDC",
+        "color": "#f3ecdc",
         "align": "center",
         "label": "كلمة الشكر",
         "placeholder": "شكراً وتقديراً"
       }
     },
+    "stickers": [],
     "layerOrder": [
       "photo",
       "frame",
       "name",
       "role",
       "note"
-    ]
+    ],
+    "layerHidden": [],
+    "layerLocked": []
   }
 ]
