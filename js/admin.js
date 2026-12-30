@@ -299,6 +299,7 @@
     $('pW').value = f.photoArea ? f.photoArea.width : 500;
     $('pH').value = f.photoArea ? f.photoArea.height : 500;
     $('fColors').value = (f.textColors || []).join(', ');
+    photoAreaAuto = !!f.photoAreaAuto;
     if ($('fColorPolicy')) $('fColorPolicy').value = ['all', 'set', 'fixed'].includes(f.colorPolicy) ? f.colorPolicy : 'all';
     if ($('fTextSizePolicy')) $('fTextSizePolicy').value = ['open', 'locked'].includes(f.textSizePolicy) ? f.textSizePolicy : 'open';
     hiddenLayers = Array.isArray(f.layerHidden) ? [...f.layerHidden] : [];
@@ -703,6 +704,7 @@
       canvasWidth: +$('fW').value || 2500,
       canvasHeight: +$('fH').value || 2500,
       photoArea: derivedPhotoArea(),
+      photoAreaAuto: photoAreaAuto || undefined,
       textColors: colors.length ? colors : ['#FFFFFF'],
       colorPolicy: $('fColorPolicy') ? $('fColorPolicy').value : 'all',
       textSizePolicy: $('fTextSizePolicy') ? $('fTextSizePolicy').value : 'open',
@@ -950,6 +952,47 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
+  /* فتحة الصورة = أكبر مساحة شفافة في التصميم نفسه، بشرط إنها ما تلمسش حدود
+     الصورة (الشفافية حوالين التصميم مش فتحة). كده الصورة ما تعدّيش على الزخرفة
+     لما المستطيل المحفوظ يبقى أكبر من الفتحة الحقيقية. */
+  async function derivePhotoArea(blob) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 320 / Math.max(im.naturalWidth, im.naturalHeight));
+      const w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const clear = (x, y) => data[(y * w + x) * 4 + 3] < 8;
+      const seen = new Uint8Array(w * h);
+      let best = null;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!clear(x, y) || seen[y * w + x]) continue;
+        const stack = [y * w + x]; seen[y * w + x] = 1;
+        let n = 0, x0 = x, x1 = x, y0 = y, y1 = y;
+        while (stack.length) {
+          const p = stack.pop(), px = p % w, py = (p - px) / w;
+          n++;
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          const nb = [py > 0 ? p - w : -1, py < h - 1 ? p + w : -1, px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1];
+          for (const q of nb) if (q >= 0 && !seen[q] && clear(q % w, (q - q % w) / w)) { seen[q] = 1; stack.push(q); }
+        }
+        const touches = x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1;
+        if (!touches && (!best || n > best.n)) best = { n, x0, y0, x1, y1 };
+      }
+      if (!best) return null;
+      const back = 1 / k;
+      return {
+        x: Math.round(best.x0 * back), y: Math.round(best.y0 * back),
+        width: Math.max(8, Math.round((best.x1 - best.x0 + 1) * back)),
+        height: Math.max(8, Math.round((best.y1 - best.y0 + 1) * back))
+      };
+    } catch (e) { return null; }
+  }
+
   async function onFrameImagePicked(e) {
     const file = e.target.files[0]; if (!file) return;
     try {
@@ -966,7 +1009,15 @@
       if (isDraft || !current.imagePath) { $('fW').value = prep.w; $('fH').value = prep.h; }
       if (prep.photoArea) {
         $('pX').value = prep.photoArea.x; $('pY').value = prep.photoArea.y; $('pW').value = prep.photoArea.width; $('pH').value = prep.photoArea.height;
+        photoAreaAuto = true;
         toast('تم ضبط منطقة الصورة من طبقة «' + (prep.photoName || '') + '».', 'success');
+      } else {
+        const hole = await derivePhotoArea(prep.blob);
+        if (hole) {
+          $('pX').value = hole.x; $('pY').value = hole.y; $('pW').value = hole.width; $('pH').value = hole.height;
+          photoAreaAuto = true;
+          toast('فتحة الصورة اتظبطت من المساحة الشفافة في التصميم — تقدر تعدّلها لو عايز.', 'success', 6000);
+        }
       }
       if (prep.note) toast(prep.note, 'info', 8000);
       markDirty(); updateImageInfo(); drawPreview();
@@ -1245,6 +1296,7 @@
      كل طبقة أصل لوحدها، والدور بيقول للمحرر إيه هي.
      ====================================================== */
   let frameLayers = [];
+  let photoAreaAuto = false;   // الفتحة محسوبة من شفافية التصميم، مش مكتوبة بإيد
 
   const LAYER_ROLES = [
     { value: 'art', label: 'رسم' },
@@ -1662,6 +1714,11 @@
      ربط الأحداث
      ====================================================== */
   function bindStatic() {
+    /* تعديل الأرقام بإيد = فتحة يدوية، فما نرجّعهاش تلقائي للشفافية */
+    ['pX', 'pY', 'pW', 'pH'].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener('input', () => { photoAreaAuto = false; });
+    });
     $('btnLogout').addEventListener('click', logout);
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('btnNewFrame').addEventListener('click', newFrame);
