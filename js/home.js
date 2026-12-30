@@ -54,6 +54,20 @@
     } catch (e) { return null; } finally { clearTimeout(timer); }
   }
 
+  /* أحدث إطار عام هو صورة الواجهة. الإعداد اليدوي (hero) بيغلب لو موجود، ولو
+     مفيش إعداد ومفيش إطارات بنسيب الصورة الافتراضية من غير ما نكسر الصفحة. */
+  async function newestFrame() {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const res = await fetch('/api/frames?v=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const list = (data && Array.isArray(data.frames) ? data.frames : []).filter(f => f && f.image);
+      return list[0] || null;
+    } catch (e) { return null; } finally { clearTimeout(timer); }
+  }
+
   async function load() {
     let done = false;
     try {

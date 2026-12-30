@@ -20,6 +20,13 @@ const Editor = (() => {
   let textObjects = {};        // key -> fabric.Text
   let stickerObjects = {};     // id -> fabric.Image
   let fieldState = {};         // key -> { text, fontSize, color }
+  let frameLayerObjects = [];  // صور طبقات الإطار (role=art)
+  /* الإطار اللي بطبقات: كل طبقة ليها معرّف، والترتيب بييجي من layerOrder
+     مش من ترتيب وصول الصور (الصور بتوصل بالشبكة بأي ترتيب). */
+  let layeredArt = new Map();   // معرّف الطبقة -> fabric.Image
+  let layeredPhotoId = null;    // معرّف طبقة فتحة الصورة
+  let layeredTextIds = {};      // مفتاح النص -> معرّف طبقة النص
+  let layeredOrderIds = [];     // معرّفات الطبقات من تحت لفوق
   let currentStep = 1;
   let frameConfig = null;
 
@@ -168,6 +175,7 @@ const Editor = (() => {
       const scY = pa.height / img.height;
       const sc = Math.max(scX, scY);
 
+      const photoKey = layeredPhotoId || 'photo';
       img.set({
         left: pa.x + pa.width / 2,
         top: pa.y + pa.height / 2,
@@ -175,10 +183,10 @@ const Editor = (() => {
         originY: 'center',
         scaleX: sc,
         scaleY: sc,
-        selectable: !isLayerLocked('photo'),
-        evented: !isLayerLocked('photo'),
-        visible: !isLayerHidden('photo'),
-        hasControls: !isLayerLocked('photo'),
+        selectable: !isLayerLocked(photoKey),
+        evented: !isLayerLocked(photoKey),
+        visible: !isLayerHidden(photoKey),
+        hasControls: !isLayerLocked(photoKey),
         hasBorders: true,
         borderColor: '#5E3BFF',
         cornerColor: '#FF8A00',
@@ -188,6 +196,7 @@ const Editor = (() => {
       });
 
       canvas.add(img);
+      applyPhotoClip();
       restack();
       canvas.renderAll();
       updateZoom(100);
@@ -221,13 +230,104 @@ const Editor = (() => {
     return area > MAX_CANVAS_PIXELS ? { w: Math.round(w), h: Math.round(h), mp: +(area / 1e6).toFixed(1) } : null;
   }
 
-  function loadFrame(frame) {
+  /* إطار بطبقات: كل طبقة أصل لوحده. طبقة role=photo هي فتحة الصورة،
+     والطبقات اللي فوقها هي اللي بترسم البرواز فوق صورة المستخدم.
+     إطار من غير layers بيمشي على المسار القديم زي ما هو. */
+  /* الرجوع لإطار عادي بعد إطار بطبقات: نفضّي حالة الطبقات عشان الترتيب
+     مايفضلش شايل معرّفات إطار تاني. */
+  function resetLayered() {
+    layeredArt = new Map();
+    layeredPhotoId = null;
+    layeredTextIds = {};
+    layeredOrderIds = [];
+  }
+
+  function layeredFrame(frame) {
+    return Array.isArray(frame.layers) && frame.layers.length > 0;
+  }
+
+  function loadLayeredFrame(frame) {
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
         'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
       return;
     }
+    const order = Array.isArray(frame.layerOrder) && frame.layerOrder.length
+      ? frame.layerOrder
+      : frame.layers.map(l => l.id);
+    const byId = new Map(frame.layers.map(l => [l.id, l]));
+    const photoLayer = frame.layers.find(l => l.role === 'photo');
+    if (photoLayer) {
+      frame.photoArea = { x: photoLayer.x, y: photoLayer.y, width: photoLayer.w, height: photoLayer.h };
+    }
+
+    (frameLayerObjects || []).forEach(o => canvas.remove(o));
+    frameLayerObjects = [];
+    if (frameImage) { canvas.remove(frameImage); frameImage = null; }
+    Object.values(stickerObjects).forEach(o => canvas.remove(o)); stickerObjects = {};
+    Object.values(textObjects).forEach(o => { if (o) canvas.remove(o); }); textObjects = {};
+
+    /* معرّفات الطبقات في ترتيبها المحفوظ، وكل طبقة ليها مكانها في الرسم */
+    resetLayered();
+    layeredOrderIds = order.filter(id => byId.has(id));
+    layeredPhotoId = photoLayer ? photoLayer.id : null;
+    layeredOrderIds.forEach(id => {
+      const l = byId.get(id);
+      if (l && l.role === 'text') layeredTextIds[l.textKey || 'name'] = id;
+    });
+
+    const art = order.map(id => byId.get(id)).filter(l => l && l.role === 'art' && l.asset);
+    let left = art.length;
+
+    function afterLayers() {
+      /* الصور بتضاف بترتيب layerOrder مش بترتيب ما وصلت: الصورة اللي بتوصل
+         متأخرة ماينفعش تقعد فوق الصورة اللي قبلها. */
+      layeredOrderIds.forEach(id => {
+        const img = layeredArt.get(id);
+        if (img && !canvas.contains(img)) canvas.add(img);
+      });
+      if (el.canvasEmpty) el.canvasEmpty.style.display = 'none';
+      if (el.canvasContainer) el.canvasContainer.style.display = '';
+      if (el.canvasControls) el.canvasControls.style.display = '';
+      createTexts(frameConfig);
+      buildForm(frameConfig);
+      renderLayersPanel();
+      if (userImage) repositionImage();
+      restack();
+      fitCanvas();
+      canvas.renderAll();
+    }
+
+    if (!art.length) { afterLayers(); return; }
+    art.forEach(l => {
+      fabric.Image.fromURL(Api.imageUrl(l.asset), (img, err) => {
+        if (!err && img && img.width) {
+          img.set({
+            left: l.x, top: l.y,
+            scaleX: l.w / img.width, scaleY: l.h / img.height,
+            selectable: false, evented: false, hasControls: false, hasBorders: false,
+            visible: !isLayerHidden(l.id)
+          });
+          img._layerId = l.id;
+          layeredArt.set(l.id, img);
+          frameLayerObjects.push(img);
+        }
+        left -= 1;
+        if (left === 0) afterLayers();
+      }, { crossOrigin: 'anonymous' });
+    });
+  }
+
+  function loadFrame(frame) {
+    if (layeredFrame(frame)) { loadLayeredFrame(frame); return; }
+    const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
+    if (tooBig) {
+      App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
+        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
+      return;
+    }
+    resetLayered();
     const src = frame.image;
     fabric.Image.fromURL(src, (img, isError) => {
       if (isError || !img || !img.width) {
@@ -283,6 +383,20 @@ const Editor = (() => {
     }, { crossOrigin: 'anonymous' });
   }
 
+  /* صورة المستخدم بتتقص على فتحة الصورة. الفتحة ثابتة في مكانها على الكانفس
+     والصورة بتتحرك جواها، فالقص مربوط بإحداثيات الكانفس (absolutePositioned).
+     من غير القص، الزيادة اللي بتحصل من ملء الفتحة (cover) بتطلع برّة الفتحة
+     وتغطّي البرواز. */
+  function applyPhotoClip() {
+    if (!userImage) return;
+    const pa = frameConfig && frameConfig.photoArea;
+    if (!pa || !(pa.width > 0) || !(pa.height > 0)) { userImage.clipPath = null; return; }
+    userImage.clipPath = new fabric.Rect({
+      left: pa.x, top: pa.y, width: pa.width, height: pa.height,
+      originX: 'left', originY: 'top', absolutePositioned: true
+    });
+  }
+
   function repositionImage() {
     if (!userImage || !frameConfig) return;
     const pa = frameConfig.photoArea;
@@ -296,6 +410,8 @@ const Editor = (() => {
       originX: 'center', originY: 'center',
       scaleX: sc, scaleY: sc
     });
+    applyPhotoClip();
+    restack();
     canvas.renderAll();
   }
 
@@ -311,16 +427,37 @@ const Editor = (() => {
     const keys = Object.keys(frameConfig?.text||{});
     return ['photo','frame', ...keys, ...Object.keys(frameConfig?.stickers||[]).map((_,i)=> frameConfig.stickers[i].id)];
   }
+  /* الكائن اللي بيمثل طبقة معيّنة في إطار بطبقات: صورة طبقة رسم، أو صورة
+     المستخدم في طبقة فتحة الصورة، أو كائن النص في طبقة نص. */
+  function layeredObjectFor(id) {
+    const art = layeredArt.get(id);
+    if (art) return art;
+    if (id === layeredPhotoId) return userImage;
+    const key = Object.keys(layeredTextIds).find(k => layeredTextIds[k] === id);
+    return key ? (textObjects[key] || null) : null;
+  }
+
   function restack() {
-    const order = getLayerOrder();
-    // map id -> object
-    const map = { photo: userImage, frame: frameImage };
-    Object.entries(textObjects).forEach(([k,v])=> map[k]=v);
-    Object.entries(stickerObjects).forEach(([k,v])=> map[k]=v);
-    // send in order bottom->top: bringToFront sequentially
-    order.forEach(id=>{ const obj = map[id]; if(obj && canvas.contains(obj)) canvas.bringToFront(obj); });
-    // for any objects not in order (e.g., newly added), bring them front
-    Object.values(map).forEach(obj=>{ if(obj && canvas.contains(obj) && !order.includes(obj._layerId)) canvas.bringToFront(obj); });
+    const stack = [];
+    if (layeredOrderIds.length) {
+      /* إطار بطبقات: الترتيب المحفوظ هو الحكم، والصورة بتقعد بين طبقات
+         الإطار اللي فوقها واللي تحتها زي ما التصميم بيقول. */
+      layeredOrderIds.forEach(id => {
+        const obj = layeredObjectFor(id);
+        if (obj) stack.push(obj);
+      });
+      Object.entries(textObjects).forEach(([k, o]) => { if (o && !layeredTextIds[k]) stack.push(o); });
+      Object.values(stickerObjects).forEach(o => { if (o) stack.push(o); });
+    } else {
+      const order = getLayerOrder();
+      const map = { photo: userImage, frame: frameImage };
+      Object.entries(textObjects).forEach(([k,v])=> map[k]=v);
+      Object.entries(stickerObjects).forEach(([k,v])=> map[k]=v);
+      order.forEach(id=>{ const obj = map[id]; if(obj) stack.push(obj); });
+      Object.values(map).forEach(obj=>{ if(obj && !order.includes(obj._layerId)) stack.push(obj); });
+    }
+    /* من تحت لفوق: كل واحد بيتقدّم للأمام بالترتيب */
+    stack.forEach(obj => { if (canvas.contains(obj)) canvas.bringToFront(obj); });
   }
 
   /* ===== FIELD HELPERS ===== */
@@ -390,6 +527,20 @@ const Editor = (() => {
       canvas.add(t);
     });
     canvas.renderAll();
+    /* الخط لازم يكون محمّل قبل الرسم. لو الإطار محفوظ بخط ويب، الكانفس بيرسم
+       بخط النظام لحد ما الخط يوصل، فبنستنى الخط ونعيد الحساب والرسم. */
+    if (document.fonts && document.fonts.load) {
+      const jobs = [];
+      Object.values(textObjects).forEach(t => {
+        if (!t) return;
+        const spec = (t.fontWeight === 'bold' ? '700' : '400') + ' ' + Math.round(t.fontSize || 42) + 'px "' + t.fontFamily + '"';
+        jobs.push(document.fonts.load(spec).catch(() => {}));
+      });
+      if (jobs.length) Promise.all(jobs).then(() => {
+        Object.values(textObjects).forEach(t => { if (t && t.initDimensions) t.initDimensions(); });
+        canvas.renderAll();
+      });
+    }
   }
 
   function updateText(key, val) {
@@ -397,13 +548,17 @@ const Editor = (() => {
   }
 
   /* ===== DYNAMIC FORM ===== */
+  /* weight: الوزن اللي بيتختار مع الخط. DG Bebo ليه ملفين (Bold و Thin) بنفس
+     اسم العائلة، فالوزن هو اللي بيفرّق بينهم. */
   const FONT_FAMILIES = [
     { value: 'Cairo', label: 'القاهرة' },
     { value: 'Tajawal', label: 'تجوال' },
     { value: 'Almarai', label: 'المراعي' },
     { value: 'Amiri', label: 'أميري (نسخ)' },
     { value: 'Reem Kufi', label: 'ريم كوفي' },
-    { value: 'Poppins', label: 'Poppins' }
+    { value: 'Poppins', label: 'Poppins' },
+    { value: 'DG Bebo', label: 'DG Bebo Bold (بيبو عريض)', weight: 'bold' },
+    { value: 'DG Bebo', label: 'DG Bebo Thin (بيبو رفيع)', weight: 'normal' }
   ];
 
   /* الخط بيتحمّل وقت ما يختاره المستخدم بس، وقبل الرسم على الكانفس */
@@ -433,6 +588,33 @@ const Editor = (() => {
     const locks = (frame && frame.locks) || {};
     const l = locks[key] || {};
     return { size: !!l.size, font: !!l.font, color: !!l.color, position: !!l.position };
+  }
+
+  /* سياسة اللون: الإطار بيحدد إيه المتاح للزائر — لون واحد، مجموعة محددة، أو كل
+     الألوان. الإعداد الجديد colorPolicy هو الحكم، ولو مش موجود (إطار قديم) بنقرأ
+     قفل اللون القديم عشان الإطارات المحفوظة قبل كده تفضل زي ما هي. */
+  function colorPolicyFor(frame, key) {
+    const locked = lockFor(frame, key).color;
+    const p = frame && frame.colorPolicy;
+    if (locked) return 'fixed';
+    return (p === 'fixed' || p === 'set' || p === 'all') ? p : 'all';
+  }
+
+  function textSizePolicyFor(frame, key) {
+    const locked = lockFor(frame, key).size;
+    const p = frame && frame.textSizePolicy;
+    if (locked) return 'locked';
+    return (p === 'locked' || p === 'open') ? p : 'open';
+  }
+
+  /* مدى الحجم المسموح للزائر: نسبة من الحجم اللي المصمم حدده، ومحدود بارتفاع
+     الكانفس عشان التكبير ما يكسّرش تخطيط الإطار. */
+  function sizeRangeFor(frame, base) {
+    const b = Number(base) > 0 ? Number(base) : 42;
+    const h = Number(frame && frame.canvasHeight) || 1080;
+    const lo = Math.max(8, Math.round(b * 0.4));
+    const hi = Math.min(Math.round(b * 2.2), Math.round(h * 0.2));
+    return { min: lo, max: Math.max(lo + 1, hi) };
   }
 
   function applyText(key, props) {
@@ -500,28 +682,42 @@ const Editor = (() => {
       const sizeLab = document.createElement('label');
       sizeLab.className = 'form-label';
       sizeLab.setAttribute('for', inputId + '-size');
-      sizeLab.textContent = 'حجم خط ' + label + (lock.size ? ' (مقفول)' : '');
-      const sizeRow = document.createElement('div');
-      sizeRow.className = 'range-row';
-      const range = document.createElement('input');
-      range.type = 'range'; range.className = 'form-range';
-      range.id = inputId + '-size';
-      range.min = 12; range.max = 160; range.value = st.fontSize;
-      range.disabled = lock.size;
-      const num = document.createElement('input');
-      num.type = 'number'; num.className = 'form-number';
-      num.min = 12; num.max = 160; num.value = st.fontSize;
-      num.disabled = lock.size;
-      num.setAttribute('aria-label', 'حجم خط ' + label + ' بالبكسل');
-      const setSize = v => {
-        const n = Math.max(12, Math.min(160, Math.round(v || 0)));
-        st.fontSize = n; range.value = n; num.value = n;
-        applyText(key, { fontSize: n });
-      };
-      range.addEventListener('input', () => setSize(+range.value));
-      num.addEventListener('change', () => setSize(+num.value));
-      sizeRow.appendChild(range); sizeRow.appendChild(num);
-      sizeGroup.appendChild(sizeLab); sizeGroup.appendChild(sizeRow);
+      const sizePolicy = textSizePolicyFor(frame, key);
+      const sizeLocked = sizePolicy === 'locked';
+      const limits = sizeRangeFor(frame, cfg.fontSize || st.fontSize);
+      sizeLab.textContent = 'حجم خط ' + label + (sizeLocked ? ' (مقفول)' : '');
+      sizeGroup.appendChild(sizeLab);
+      if (sizeLocked) {
+        /* الحجم مقفول: بنوريه كرقم ثابت، من غير سلايدر يشدّ الزائر على الفاضي */
+        const fixed = document.createElement('div');
+        fixed.className = 'form-static';
+        fixed.textContent = st.fontSize + ' px — الحجم مقفول في الإطار';
+        sizeGroup.appendChild(fixed);
+      } else {
+        const sizeRow = document.createElement('div');
+        sizeRow.className = 'range-row';
+        const range = document.createElement('input');
+        range.type = 'range'; range.className = 'form-range';
+        range.id = inputId + '-size';
+        range.min = limits.min; range.max = limits.max; range.value = st.fontSize;
+        const num = document.createElement('input');
+        num.type = 'number'; num.className = 'form-number';
+        num.min = limits.min; num.max = limits.max; num.value = st.fontSize;
+        num.setAttribute('aria-label', 'حجم خط ' + label + ' بالبكسل');
+        const setSize = v => {
+          const n = Math.max(limits.min, Math.min(limits.max, Math.round(v || 0)));
+          st.fontSize = n; range.value = n; num.value = n;
+          applyText(key, { fontSize: n });
+        };
+        range.addEventListener('input', () => setSize(+range.value));
+        num.addEventListener('change', () => setSize(+num.value));
+        sizeRow.appendChild(range); sizeRow.appendChild(num);
+        sizeGroup.appendChild(sizeRow);
+        const hint = document.createElement('small');
+        hint.className = 'form-hint';
+        hint.textContent = 'من ' + limits.min + ' إلى ' + limits.max + ' px';
+        sizeGroup.appendChild(hint);
+      }
       el.textForm.appendChild(sizeGroup);
 
       /* --- الخط --- */
@@ -534,17 +730,21 @@ const Editor = (() => {
       const fontSel = document.createElement('select');
       fontSel.className = 'form-input'; fontSel.id = inputId + '-font';
       fontSel.disabled = lock.font;
-      FONT_FAMILIES.forEach(f => {
+      FONT_FAMILIES.forEach((f, i) => {
         const o = document.createElement('option');
-        o.value = f.value; o.textContent = f.label;
+        o.value = String(i); o.textContent = f.label;
         o.style.fontFamily = f.value;
-        if (f.value === st.fontFamily) o.selected = true;
+        if (f.weight) o.style.fontWeight = f.weight;
+        if (f.value === st.fontFamily && (!f.weight || f.weight === (st.fontWeight || cfg.fontWeight || 'bold'))) o.selected = true;
         fontSel.appendChild(o);
       });
       fontSel.addEventListener('change', async () => {
-        st.fontFamily = fontSel.value;
-        await ensureFont(st.fontFamily, cfg.fontWeight, st.fontSize);
-        applyText(key, { fontFamily: st.fontFamily });
+        const pick = FONT_FAMILIES[+fontSel.value] || FONT_FAMILIES[0];
+        st.fontFamily = pick.value;
+        const props = { fontFamily: pick.value };
+        if (pick.weight) { st.fontWeight = pick.weight; props.fontWeight = pick.weight; }
+        await ensureFont(pick.value, st.fontWeight || cfg.fontWeight, st.fontSize);
+        applyText(key, props);
       });
       fontGroup.appendChild(fontLab); fontGroup.appendChild(fontSel);
       el.textForm.appendChild(fontGroup);
@@ -554,7 +754,9 @@ const Editor = (() => {
       colorGroup.className = 'form-group';
       const colorLab = document.createElement('label');
       colorLab.className = 'form-label';
-      colorLab.textContent = 'لون ' + label + (lock.color ? ' (مقفول)' : '');
+      const policy = colorPolicyFor(frame, key);
+      const colorLocked = lock.color || policy === 'fixed';
+      colorLab.textContent = 'لون ' + label + (colorLocked ? ' (مقفول)' : '');
 
       const palette = document.createElement('div');
       palette.className = 'color-row';
@@ -564,13 +766,13 @@ const Editor = (() => {
       const wheel = document.createElement('input');
       wheel.type = 'color'; wheel.className = 'color-wheel';
       wheel.value = /^#[0-9A-Fa-f]{6}$/.test(st.color) ? st.color : '#FFFFFF';
-      wheel.disabled = lock.color;
+      wheel.disabled = colorLocked;
       wheel.setAttribute('aria-label', 'عجلة ألوان ' + label);
 
       const hexInput = document.createElement('input');
       hexInput.type = 'text'; hexInput.className = 'form-input form-input--hex';
       hexInput.dir = 'ltr'; hexInput.maxLength = 7; hexInput.value = String(st.color).toUpperCase();
-      hexInput.disabled = lock.color;
+      hexInput.disabled = colorLocked;
       hexInput.setAttribute('aria-label', 'كود اللون ' + label);
 
       const recents = document.createElement('div');
@@ -585,7 +787,7 @@ const Editor = (() => {
           b.type = 'button'; b.className = 'color-dot color-dot--sm';
           b.style.background = c; b.title = c;
           b.setAttribute('aria-label', 'لون استخدمته قبل كده: ' + c);
-          b.disabled = lock.color;
+          b.disabled = colorLocked;
           b.addEventListener('click', () => paint(c));
           recents.appendChild(b);
         });
@@ -605,7 +807,12 @@ const Editor = (() => {
         renderRecents();
       };
 
-      (frame.textColors || ['#FFFFFF']).forEach(color => {
+      /* الألوان المتاحة للزائر حسب سياسة الإطار: لون واحد = لون الحقل نفسه،
+         مجموعة = ألوان الإطار، كل الألوان = نفس القايمة كنقطة بداية + العجلة. */
+      const paletteColors = policy === 'fixed'
+        ? [st.color]
+        : ((frame.textColors && frame.textColors.length) ? frame.textColors : [st.color]);
+      paletteColors.forEach(color => {
         const dot = document.createElement('button');
         dot.type = 'button';
         dot.className = 'color-dot' + (String(color).toUpperCase() === String(st.color).toUpperCase() ? ' active' : '');
@@ -614,7 +821,7 @@ const Editor = (() => {
         if (String(color).toUpperCase() === '#FFFFFF') dot.style.border = '2px solid #ccc';
         dot.setAttribute('aria-label', 'لون ' + label + ': ' + color);
         dot.setAttribute('aria-pressed', String(color).toUpperCase() === String(st.color).toUpperCase() ? 'true' : 'false');
-        dot.disabled = lock.color;
+        dot.disabled = colorLocked;
         dot.addEventListener('click', () => paint(color));
         palette.appendChild(dot);
       });
@@ -637,8 +844,22 @@ const Editor = (() => {
 
       colorGroup.appendChild(colorLab);
       colorGroup.appendChild(palette);
-      colorGroup.appendChild(pickRow);
-      colorGroup.appendChild(recents);
+      /* العجلة والكود والألوان الأخيرة بتظهر بس لما الإطار يسمح بكل الألوان.
+         مع لون واحد أو مجموعة محددة، الزائر بيشوف اللي مسموح له بس. */
+      if (!colorLocked && policy === 'all') {
+        colorGroup.appendChild(pickRow);
+        colorGroup.appendChild(recents);
+      } else if (colorLocked) {
+        const note = document.createElement('small');
+        note.className = 'form-hint';
+        note.textContent = 'اللون مقفول في الإطار';
+        colorGroup.appendChild(note);
+      } else {
+        const note = document.createElement('small');
+        note.className = 'form-hint';
+        note.textContent = 'الألوان دي بس متاحة في الإطار';
+        colorGroup.appendChild(note);
+      }
       el.textForm.appendChild(colorGroup);
 
       const div = document.createElement('div');
@@ -712,7 +933,13 @@ const Editor = (() => {
     // show from top to bottom for intuitive editing
     [...order].reverse().forEach(id=>{
       let label=id, icon='T';
-      if(id==='photo'){ label='الصورة'; icon='🧑'; }
+      const lay=(frameConfig.layers||[]).find(l=>l && l.id===id);
+      if(lay){
+        /* اسم الطبقة زي ما هو في ملف التصميم بدل layer-1..layer-5 */
+        label=lay.name || id;
+        icon=lay.role==='photo' ? '🧑' : (lay.role==='text' ? 'T' : '🎨');
+      }
+      else if(id==='photo'){ label='الصورة'; icon='🧑'; }
       else if(id==='frame'){ label='الإطار'; icon='🖼️'; }
       else if((frameConfig.stickers||[]).some(x=>x.id===id)){ const s=frameConfig.stickers.find(x=>x.id===id); label=s? s.name : id; icon='⭐'; }
       else if(frameConfig.text && frameConfig.text[id] && frameConfig.text[id].label){ label=frameConfig.text[id].label; }

@@ -158,6 +158,22 @@
             <label style="margin-top:12px">ألوان النصوص المتاحة للزائر (مفصولة بفاصلة)
               <input type="text" id="fColors" class="input" placeholder="#F4F0E8, #D9A441" dir="ltr">
             </label>
+            <div class="admin-grid4" style="margin-top:12px; grid-template-columns:1fr 1fr">
+              <label>الزائر يقدر يختار إيه في اللون؟
+                <select id="fColorPolicy" class="input">
+                  <option value="all">كل الألوان — عجلة ألوان كاملة</option>
+                  <option value="set">الألوان اللي فوق بس</option>
+                  <option value="fixed">لون واحد مقفول — زي ما هو في الإطار</option>
+                </select>
+              </label>
+              <label>حجم الخط عند الزائر
+                <select id="fTextSizePolicy" class="input">
+                  <option value="open">الزائر يقدر يكبّر ويصغّر</option>
+                  <option value="locked">مقفول على الحجم اللي حددته</option>
+                </select>
+              </label>
+            </div>
+            <small>الاختيارين دول بيحدّدوا اللي الزائر يشوفه في المحرر وفي روابط المشاركة.</small>
           </div>
 
           <div class="admin-card">
@@ -232,6 +248,21 @@
               <button type="button" id="btnAddSticker" class="btn btn--ghost btn--sm">+ ملصق / صورة إضافية</button>
             </div>
             <div id="stickersBox" style="margin-top:12px"></div>
+          </div>
+
+          <div class="admin-card">
+            <div class="row-between">
+              <h3 class="admin-card__title" style="margin:0">طبقات الإطار</h3>
+              <span class="badge badge--private" id="layersCountBadge" hidden></span>
+            </div>
+            <p class="admin-hint">ارفع ملف PSD فتُقرأ طبقاته، أو اختار كذا صورة فكل واحدة تبقى طبقة. حدّد بعدها أنهي طبقة هي <b>فتحة الصورة</b> (واحدة بس)، وأنهي طبقة <b>نص</b>، والباقي بيتعامل كرسم. الحد 12 طبقة.</p>
+            <p class="admin-hint admin-hint--warn">الطبقات بتطلع زي ما هي مسطحة: أنماط الدمج والتأثيرات (الظل، الإطار، اللمعة) مش بتفضل قابلة للتعديل جوه الإطار. راجع المعاينة قبل النشر.</p>
+            <div class="row-gap">
+              <input type="file" id="layerFiles" class="input" multiple accept=".psd,.psb,image/png,image/webp,image/jpeg">
+              <button type="button" id="btnImportLayers" class="btn btn--amber btn--sm">استيراد كطبقات</button>
+              <button type="button" id="btnClearLayers" class="btn btn--ghost btn--sm">مسح الطبقات</button>
+            </div>
+            <div id="layersMap" class="layers-map"></div>
           </div>
 
           <div class="admin-card">

@@ -77,6 +77,7 @@ const Api = (() => {
         x: num(t.x, W / 2, -W, W * 2), y: num(t.y, H / 2, -H, H * 2),
         fontSize: num(t.fontSize, 48, 8, 600),
         fontWeight: t.fontWeight === 'normal' ? 'normal' : 'bold',
+        fontFamily: typeof t.fontFamily === 'string' && t.fontFamily ? t.fontFamily.slice(0, 40) : undefined,
         color: /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#FFFFFF',
         align: ['left', 'right', 'center'].includes(t.align) ? t.align : 'center',
         label: String(t.label || k).slice(0, 80),
@@ -101,6 +102,8 @@ const Api = (() => {
       },
       textColors: Array.isArray(c.textColors) && c.textColors.length
         ? c.textColors.filter(x => /^#[0-9a-fA-F]{3,8}$/.test(x)).slice(0, 12) : ['#FFFFFF'],
+      colorPolicy: ['all', 'set', 'fixed'].includes(c.colorPolicy) ? c.colorPolicy : undefined,
+      textSizePolicy: ['open', 'locked'].includes(c.textSizePolicy) ? c.textSizePolicy : undefined,
       text,
       stickers: Array.isArray(c.stickers) ? c.stickers.map(s => ({
         id: String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40),
@@ -110,6 +113,25 @@ const Api = (() => {
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
         w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
       })).filter(s => s.id && s.image) : [],
+      layers: (function () {
+        const out = [];
+        const src = Array.isArray(c.layers) ? c.layers : [];
+        src.slice(0, 12).forEach(l => {
+          if (!l || typeof l !== 'object') return;
+          const id = String(l.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+          if (!id) return;
+          const role = ['art', 'photo', 'text'].includes(l.role) ? l.role : 'art';
+          out.push({
+            id, role,
+            name: String(l.name || id).slice(0, 60),
+            asset: l.asset ? String(l.asset).slice(0, 300) : '',
+            x: num(l.x, 0, -W, W * 2), y: num(l.y, 0, -H, H * 2),
+            w: num(l.w, W, 1, W * 2), h: num(l.h, H, 1, H * 2),
+            textKey: l.textKey ? String(l.textKey).slice(0, 40) : undefined
+          });
+        });
+        return out.length ? out : undefined;
+      })(),
       locks: (function () {
         const out = {};
         const src = c.locks && typeof c.locks === 'object' ? c.locks : {};
@@ -140,11 +162,14 @@ const Api = (() => {
       config: {
         canvasWidth: f.canvasWidth, canvasHeight: f.canvasHeight,
         photoArea: f.photoArea, textColors: f.textColors, text: f.text,
+        colorPolicy: f.colorPolicy || 'all',
+        textSizePolicy: f.textSizePolicy || 'open',
         stickers: (f.stickers || []).map(s => ({ id: s.id, name: s.name, image: s.imagePath, x: s.x, y: s.y, w: s.w, h: s.h })),
         layerOrder: f.layerOrder,
         layerHidden: f.layerHidden || [],
         layerLocked: f.layerLocked || [],
-        locks: f.locks || {}
+        locks: f.locks || {},
+        layers: f.layers || undefined
       }
     };
   }
