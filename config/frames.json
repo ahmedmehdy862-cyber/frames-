@@ -1,49 +1,10 @@
 [
   {
-    "id": "probe-png-frame",
-    "name": "Probe PNG",
-    "visibility": "public",
-    "imagePath": "assets/uploads/48d3afa6-d955-488c-8283-2c60fc6cdb9b.webp",
-    "image": "/assets/uploads/48d3afa6-d955-488c-8283-2c60fc6cdb9b.webp",
-    "canvasWidth": 2500,
-    "canvasHeight": 2500,
-    "photoArea": {
-      "x": 877,
-      "y": 881,
-      "width": 748,
-      "height": 748
-    },
-    "textColors": [
-      "#FFFFFF",
-      "#FBAE42"
-    ],
-    "text": {
-      "name": {
-        "x": 1250,
-        "y": 1873,
-        "fontSize": 72,
-        "fontWeight": "bold",
-        "color": "#ffffff",
-        "align": "center",
-        "label": "الاسم",
-        "placeholder": "أدخل اسمك"
-      }
-    },
-    "stickers": [],
-    "layerOrder": [
-      "photo",
-      "frame",
-      "name"
-    ],
-    "layerHidden": [],
-    "layerLocked": []
-  },
-  {
     "id": "frame-ms91s",
     "name": "إطار جديد",
     "visibility": "public",
-    "imagePath": "assets/uploads/5a89fa72-c6b6-49d8-bc08-4eef5209c54a.webp",
-    "image": "/assets/uploads/5a89fa72-c6b6-49d8-bc08-4eef5209c54a.webp",
+    "imagePath": "assets/uploads/4e961042-233d-4238-82fd-e2370e04e217.webp",
+    "image": "/assets/uploads/4e961042-233d-4238-82fd-e2370e04e217.webp",
     "canvasWidth": 1080,
     "canvasHeight": 1080,
     "photoArea": {
