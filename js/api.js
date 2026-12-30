@@ -177,22 +177,36 @@ const Api = (() => {
     const data = await req('/api/admin/frames');
     return (data.frames || []).map(toFrame);
   }
+  /* الحفظ بيكتب في قاعدة البيانات وبعدين بيعمل commit لملف الإطارات في الريبو،
+     يعني حوالي سبع نداءات لـ GitHub ورا بعض. مهلة 15 ثانية بتخلص قبلهم لو GitHub
+     اتأخر، وفشل عابر واحد كان بيضيّع الحفظ كله. المحاولة التانية آمنة لأن الحفظ
+     بيعمل upsert بنفس المعرّف. */
+  const SAVE_TIMEOUT = 60000;
+  async function reqSave(path, opts) {
+    const run = () => req(path, Object.assign({}, opts, { timeout: SAVE_TIMEOUT }));
+    try { return await run(); }
+    catch (e) {
+      if (!(e && (e.status >= 500 || !e.status))) throw e;
+      return await run();
+    }
+  }
+
   async function insertFrame(f) {
-    await req('/api/admin/frames', {
+    await reqSave('/api/admin/frames', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ frame: toPayload(f) })
     });
   }
   async function updateFrame(oldId, f) {
-    await req('/api/admin/frames', {
+    await reqSave('/api/admin/frames', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ frame: toPayload(f), previousId: oldId })
     });
   }
   async function deleteFrame(id) {
-    await req('/api/admin/frames/' + encodeURIComponent(id), { method: 'DELETE' });
+    await reqSave('/api/admin/frames/' + encodeURIComponent(id), { method: 'DELETE' });
   }
 
   /* ---------- الإدارة: الصور ---------- */

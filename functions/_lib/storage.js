@@ -105,37 +105,57 @@ const toBase64 = (bytes) => {
   return btoa(bin);
 };
 
-async function commitFile(env, path, bytes, message) {
+/* Moving a branch is a compare-and-swap: if another commit lands between reading the head and
+   the ref update, GitHub answers 422 and this write is lost. One PSD import fires six uploads in
+   a row, so a lost write is the normal case, not the rare one.
+   GitHub is also upstream of us: a 5xx, a 429 or a dropped connection is a hiccup, not an answer.
+   All of those are retried; anything else (401, 403, 404) is a real answer and goes straight back
+   to the caller, so a bad token is never hidden behind retries. */
+const RETRYABLE = /^github_(409|422|429|500|502|503|504)$/;
+const transient = (e) => {
+  const m = String((e && e.message) || '');
+  return RETRYABLE.test(m) || /fetch failed|network|terminated|aborted|timeout/i.test(m);
+};
+
+async function withRetry(fn, attempts = 5) {
+  let last = null;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (!transient(e)) throw e;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
+
+async function commitTree(env, entry, message) {
   const branch = env.GITHUB_BRANCH || 'main';
-  const blob = await gh(env, '/git/blobs', { method: 'POST', body: JSON.stringify({ content: toBase64(bytes), encoding: 'base64' }) });
-  const ref = await gh(env, '/git/ref/heads/' + branch);
-  const head = ref.object.sha;
-  const base = await gh(env, '/git/commits/' + head);
-  const tree = await gh(env, '/git/trees', {
-    method: 'POST',
-    body: JSON.stringify({ base_tree: base.tree.sha, tree: [{ path, mode: '100644', type: 'blob', sha: blob.sha }] })
+  return withRetry(async () => {
+    const ref = await gh(env, '/git/ref/heads/' + branch);
+    const head = ref.object.sha;
+    const base = await gh(env, '/git/commits/' + head);
+    const tree = await gh(env, '/git/trees', {
+      method: 'POST',
+      body: JSON.stringify({ base_tree: base.tree.sha, tree: [entry] })
+    });
+    const commit = await gh(env, '/git/commits', {
+      method: 'POST',
+      body: JSON.stringify({ message, tree: tree.sha, parents: [head] })
+    });
+    await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+    return commit.sha;
   });
-  const commit = await gh(env, '/git/commits', {
-    method: 'POST',
-    body: JSON.stringify({ message, tree: tree.sha, parents: [head] })
-  });
-  await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
-  return commit.sha;
+}
+
+async function commitFile(env, path, bytes, message) {
+  const content = toBase64(bytes);
+  const blob = await withRetry(() => gh(env, '/git/blobs', { method: 'POST', body: JSON.stringify({ content, encoding: 'base64' }) }));
+  return commitTree(env, { path, mode: '100644', type: 'blob', sha: blob.sha }, message);
 }
 
 async function removeFile(env, path) {
-  const branch = env.GITHUB_BRANCH || 'main';
-  const ref = await gh(env, '/git/ref/heads/' + branch);
-  const head = ref.object.sha;
-  const base = await gh(env, '/git/commits/' + head);
-  const tree = await gh(env, '/git/trees', {
-    method: 'POST',
-    body: JSON.stringify({ base_tree: base.tree.sha, tree: [{ path, mode: '100644', type: 'blob', sha: null }] })
-  });
-  const commit = await gh(env, '/git/commits', {
-    method: 'POST',
-    body: JSON.stringify({ message: 'remove frame image ' + path, tree: tree.sha, parents: [head] })
-  });
-  await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
-  return commit.sha;
+  return commitTree(env, { path, mode: '100644', type: 'blob', sha: null }, 'remove frame image ' + path);
 }

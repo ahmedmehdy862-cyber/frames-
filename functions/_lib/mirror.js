@@ -10,6 +10,11 @@ const editorFrame = (row, resolve) => {
   const stickers = Array.isArray(c.stickers)
     ? c.stickers.map((s) => ({ ...s, imageUrl: resolve(s.image) }))
     : undefined;
+  /* الإطار اللي بطبقات لازم يفضل بطبقاته في النسخة اللي في الريبو، وإلا النسخة
+     الاحتياطية ترجّعه إطارًا مسطحًا لو قاعدة البيانات ضاعت. */
+  const layers = Array.isArray(c.layers)
+    ? c.layers.map((l) => ({ ...l, asset: resolve(l.asset) }))
+    : undefined;
   return {
     id: row.id,
     name: row.name,
@@ -22,6 +27,7 @@ const editorFrame = (row, resolve) => {
     textColors: c.textColors,
     text: c.text,
     stickers,
+    layers,
     layerOrder: c.layerOrder,
     layerHidden: c.layerHidden,
     layerLocked: c.layerLocked
