@@ -13,12 +13,13 @@
 /assets/frames/*
   cache-control: public, max-age=3600, stale-while-revalidate=86400
 
-# الكود بيتحدّث مع كل نشر: ساعة + إعادة تحقق في الخلفية
+# الكود بيتغيّر مع كل نشر ومفيش بصمة في اسمه، فأي كاش طويل بيخلّي الزائر على
+# نسخة قديمة بعد النشر (حصل فعلًا: CSS قديم على موبايل). إعادة تحقق دايمًا.
 /css/*
-  cache-control: public, max-age=3600, stale-while-revalidate=86400
+  cache-control: public, max-age=0, must-revalidate
 
 /js/*
-  cache-control: public, max-age=3600, stale-while-revalidate=86400
+  cache-control: public, max-age=0, must-revalidate
 
 # الصفحات نفسها تتأكد من التحديث دايمًا
 /*.html
