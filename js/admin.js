@@ -834,7 +834,9 @@
   /* كل صورة بتروح للريبو بتتضغط قبل الرفع: أكبر ضلع 2500 (أكبر إطار عندنا 2500)
      وإعادة ترميز webp. الصورة اللي مابتكسبش حاجة بتفضل زي ما هي. */
   const MAX_EDGE = 2500;
-  const WEBP_QUALITY = 0.9;
+  /* 0.95 بدل 0.9: الإطارات فيها خطوط رفيعة ومساحات فاتحة، والضغط الأقل كان
+     بيسيب هالات باهتة على الحواف. */
+  const WEBP_QUALITY = 0.95;
 
   async function shrinkToWebp(blob, maxEdge = MAX_EDGE, quality = WEBP_QUALITY) {
     const url = URL.createObjectURL(blob);
@@ -854,10 +856,17 @@
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(im, 0, 0, w, h);
-      const out = await new Promise(res => canvas.toBlob(res, 'image/webp', quality));
-      if (!out) return { blob, w: w0, h: h0, ext: null };
+      const webp = await new Promise(res => canvas.toBlob(res, 'image/webp', quality));
+      if (!webp) return { blob, w: w0, h: h0, ext: null };
+      /* تصميم مسطّح بخطوط رفيعة وشفافية بيطلع أنضف PNG، فلو المصدر PNG والفرق في
+         الحجم مش كبير بنرفع PNG بدل webp. */
+      let out = webp, ext = 'webp';
+      if (String(blob.type || '') === 'image/png') {
+        const png = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (png && png.size <= Math.max(webp.size * 1.8, webp.size + 80000)) { out = png; ext = 'png'; }
+      }
       if (k === 1 && out.size >= blob.size) return { blob, w: w0, h: h0, ext: null };
-      return { blob: out, w, h, ext: 'webp' };
+      return { blob: out, w, h, ext };
     } finally { URL.revokeObjectURL(url); }
   }
 
