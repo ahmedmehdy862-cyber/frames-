@@ -31,6 +31,9 @@ const Editor = (() => {
   let frameConfig = null;
   let frameLoadSeq = 0;
   let frameReady = false;
+  let imageLoadSeq = 0;
+  let userImageUrl = null;
+  let fitFrame = 0;
 
   const el = {};
 
@@ -84,7 +87,19 @@ const Editor = (() => {
       if (event.target === userImage) clampImagePosition();
     });
     fitCanvas();
-    window.addEventListener('resize', fitCanvas);
+    window.addEventListener('resize', scheduleFitCanvas, { passive: true });
+    if ('ResizeObserver' in window) {
+      const area = document.getElementById('canvasArea');
+      if (area) new ResizeObserver(scheduleFitCanvas).observe(area);
+    }
+  }
+
+  function scheduleFitCanvas() {
+    if (fitFrame) return;
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = 0;
+      fitCanvas();
+    });
   }
 
   function showFabricError() {
@@ -161,35 +176,52 @@ const Editor = (() => {
       e.preventDefault(); el.uploadZone.classList.remove('dragover');
       if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
     });
-    el.fileInput.addEventListener('change', () => { if (el.fileInput.files[0]) handleFile(el.fileInput.files[0]); });
+    el.fileInput.addEventListener('change', () => {
+      const file = el.fileInput.files[0];
+      el.fileInput.value = '';
+      if (file) handleFile(file);
+    });
     el.removeImage.addEventListener('click', removeImage);
   }
 
-  function handleFile(file) {
+  async function handleFile(file) {
     if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
       App.showToast('صيغة غير مدعومة', 'error'); return;
     }
     if (file.size > 10 * 1024 * 1024) {
       App.showToast('الملف كبير جدًا — الحد 10MB', 'error'); return;
     }
-    const r = new FileReader();
-    r.onload = e => {
-      placeUserImage(e.target.result);
+    const requestId = ++imageLoadSeq;
+    const imageUrl = URL.createObjectURL(file);
+    App.showToast('جارٍ تجهيز الصورة…', 'info');
+    try {
+      const loaded = await placeUserImage(imageUrl, requestId);
+      if (!loaded) { URL.revokeObjectURL(imageUrl); return; }
+      if (userImageUrl) URL.revokeObjectURL(userImageUrl);
+      userImageUrl = imageUrl;
       el.uploadZone.style.display = 'none';
       el.uploadPreview.style.display = '';
-      el.previewImg.src = e.target.result;
+      el.previewImg.src = imageUrl;
       el.canvasEmpty.style.display = 'none';
       el.canvasContainer.style.display = '';
       el.canvasControls.style.display = '';
       App.showToast('تم رفع الصورة بنجاح', 'success');
       if (window.FrameoBuddy) FrameoBuddy.photoAdded();
-    };
-    r.readAsDataURL(file);
+    } catch (_) {
+      URL.revokeObjectURL(imageUrl);
+      if (requestId === imageLoadSeq) App.showToast('تعذّر فتح الصورة. جرّب ملفاً آخر.', 'error');
+    }
   }
 
   /* ===== USER IMAGE ===== */
-  function placeUserImage(src) {
-    fabric.Image.fromURL(src, img => {
+  function placeUserImage(src, requestId) {
+    return new Promise((resolve, reject) => fabric.Image.fromURL(src, img => {
+      if (!img || !img.width || !img.height) { reject(new Error('image_decode_failed')); return; }
+      if (requestId !== imageLoadSeq) {
+        if (img.dispose) img.dispose();
+        resolve(false);
+        return;
+      }
       if (userImage) canvas.remove(userImage);
       userImage = img;
 
@@ -228,11 +260,15 @@ const Editor = (() => {
       updateZoom(100);
       syncPhotoNudge();
       App.showToast('الصورة بتتحرّك لتظهر في الفتحة', 'info');
-    });
+      resolve(true);
+    }, { crossOrigin: 'anonymous' }));
   }
 
   function removeImage() {
+    imageLoadSeq++;
     if (userImage) { canvas.remove(userImage); userImage = null; }
+    if (userImageUrl) { URL.revokeObjectURL(userImageUrl); userImageUrl = null; }
+    if (el.previewImg) el.previewImg.removeAttribute('src');
     el.uploadZone.style.display = '';
     el.uploadPreview.style.display = 'none';
     if (el.canvasContainer) el.canvasContainer.style.display = '';

@@ -55,6 +55,7 @@
     order: 1;
     flex: 1 1 auto;
     min-height: 58vh;
+    min-height: 58dvh;
     /* Reserve room for the expanded zoom + nudge controls and the collapsible
        layers panel so neither overlays the other on a phone. */
     padding-bottom: calc(204px + env(safe-area-inset-bottom, 0px));
@@ -136,7 +137,7 @@
   .upload-zone { padding: var(--sp-xl) var(--sp-md); }
   .upload-zone__hint { font-size: 0.78rem; }
   .privacy-badge { font-size: 0.76rem; padding: 9px 10px; }
-  .canvas-area { min-height: 52vh; }
+  .canvas-area { min-height: 52vh; min-height: 52dvh; }
   .canvas-controls { padding: 8px 10px; gap: 6px; }
   .canvas-controls .form-range { width: 72px; }
   .ctrl-btn { width: 44px; height: 44px; }
