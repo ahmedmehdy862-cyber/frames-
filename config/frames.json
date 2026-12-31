@@ -14,8 +14,7 @@
       "height": 1080
     },
     "textColors": [
-      "#FFFFFF",
-      "#FBAE42"
+      "#FFFFFF"
     ],
     "colorPolicy": "all",
     "textSizePolicy": "open",
@@ -36,9 +35,9 @@
     "layers": [
       {
         "id": "layer",
+        "role": "photo",
         "name": "فريم-نهائي",
         "asset": "assets/uploads/44579db9-f6e3-4558-8dbf-52575c80ef39.png",
-        "role": "photo",
         "x": 710,
         "y": 710,
         "w": 1080,
