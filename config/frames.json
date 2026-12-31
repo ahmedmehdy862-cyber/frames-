@@ -3,15 +3,15 @@
     "id": "frame-ms91s",
     "name": "تحدي ديسمبر بلون تاني",
     "visibility": "public",
-    "imagePath": "assets/uploads/4e961042-233d-4238-82fd-e2370e04e217.webp",
-    "image": "/assets/uploads/4e961042-233d-4238-82fd-e2370e04e217.webp",
+    "imagePath": "assets/uploads/8e0fdb58-0bd0-4b47-89cf-242b6d8d880e.webp",
+    "image": "/assets/uploads/8e0fdb58-0bd0-4b47-89cf-242b6d8d880e.webp",
     "canvasWidth": 1080,
     "canvasHeight": 1080,
     "photoArea": {
-      "x": 292,
-      "y": 296,
-      "width": 504,
-      "height": 512
+      "x": 290,
+      "y": 294,
+      "width": 506,
+      "height": 513
     },
     "textColors": [
       "#FFFFFF"
