@@ -5,7 +5,8 @@ import { first } from '../_lib/db.js';
 import { driverName } from '../_lib/storage.js';
 
 export async function onRequestGet({ env }) {
-  const out = { ok: false, db: false, storage: driverName(env), write_token: null, frames: null, repo_mb: null, repo_http: null, repo: null };
+  const storage = driverName(env);
+  const out = { ok: false, db: false, stats_tracking: Boolean(env.STATS_SALT), storage, storage_ready: false, write_token: null, frames: null, repo_mb: null, repo_http: null, repo: null };
 
   try {
     const row = await first(env, 'select count(*) as n from frames');
@@ -13,7 +14,7 @@ export async function onRequestGet({ env }) {
     out.db = true;
   } catch (e) { out.db = false; }
 
-  if (driverName(env) === 'github') {
+  if (storage === 'github') {
     try {
       const res = await fetch('https://api.github.com/user', {
         headers: { authorization: 'Bearer ' + env.GITHUB_TOKEN, 'user-agent': 'frameo-health' }
@@ -33,8 +34,13 @@ export async function onRequestGet({ env }) {
         out.repo_mb = Math.round((repo.size || 0) / 1024);
       }
     } catch (e) { out.repo_http = 'error: ' + String(e && e.message || e).slice(0, 60); }
+    out.storage_ready = out.write_token === true && out.repo_http === 200;
+  } else if (storage === 'b2') {
+    out.storage_ready = Boolean(env.B2_KEY_ID && env.B2_APP_KEY && env.B2_BUCKET_ID && env.B2_BUCKET_NAME && env.B2_PUBLIC_BASE);
+  } else if (storage === 'r2') {
+    out.storage_ready = Boolean(env.FRAMEO_BUCKET);
   }
 
-  out.ok = out.db && out.write_token !== false && (out.repo_mb === null || out.repo_mb < 800);
+  out.ok = out.db && out.storage_ready && (out.repo_mb === null || out.repo_mb < 800);
   return json(out, out.ok ? 200 : 503, { 'cache-control': 'no-store' });
 }

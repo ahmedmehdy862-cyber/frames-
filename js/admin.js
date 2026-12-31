@@ -51,6 +51,9 @@
     managed_by_access: 'الحسابات تُدار من Cloudflare Access — أضف الإيميل في سياسة التطبيق بدل إنشاء حساب هنا.',
     unauthorized: 'انتهت الجلسة، أعد تحميل الصفحة لتسجيل الدخول من جديد.',
     db_not_configured: 'قاعدة البيانات (D1) غير مربوطة بالمشروع — اربطها من إعدادات Pages.',
+    stats_storage_unavailable: 'جدول الإحصائيات غير متاح في قاعدة البيانات — راجع ربط D1 وتشغيل schema-events.sql.',
+    r2_not_configured: 'مخزن الصور R2 غير مربوط — أضف binding باسم FRAMEO_BUCKET في إعدادات Pages.',
+    storage_driver_unsupported: 'نوع تخزين الصور غير معروف — استخدم github أو b2 أو r2.',
     b2_not_configured: 'مفاتيح التخزين (Backblaze) غير مضبوطة في متغيرات المشروع.',
     b2_auth_failed: 'رفض Backblaze مفتاح التطبيق — راجع المفتاح وصلاحياته.',
     b2_upload_failed: 'فشل رفع الصورة إلى Backblaze — راجع الـbucket والمفتاح.',
@@ -99,6 +102,8 @@
       }
       return;
     }
+    const trackingNotice = $('statsTrackingNotice');
+    if (trackingNotice) trackingNotice.hidden = Boolean(data && data.tracking_enabled);
     if (!data || data.empty) {
       if (body) body.hidden = true;
       if (empty) {
@@ -944,7 +949,7 @@
     $('layerY').value = Math.round(b.y);
     if (showWH) { $('layerW').value = Math.round(b.w); $('layerH').value = Math.round(b.h); }
     ['layerX', 'layerY', 'layerW', 'layerH'].forEach(x => { const el = $(x); if (el) el.disabled = locked; });
-    document.querySelectorAll('#layerInspector .nudge__btn, #layerInspector [data-center]').forEach(btn => { btn.disabled = locked; });
+    document.querySelectorAll('#layerInspector .nudge__btn, #layerInspector [data-center], #btnLayerShrink, #btnLayerGrow').forEach(btn => { if (btn) btn.disabled = locked; });
     const note = $('layerLockNote');
     if (note) { note.hidden = !locked; note.textContent = kind === 'frame' ? 'طبقة الخلفية ثابتة بطبيعتها.' : 'الطبقة مقفولة — افتحها من أيقونة القفل في القائمة أعلاه.'; }
   }
@@ -1131,6 +1136,12 @@
         else ctx.strokeRect(b.x * scale, b.y * scale, Math.max(4, b.w * scale), Math.max(4, b.h * scale));
         ctx.setLineDash([]); ctx.fillStyle = 'rgba(255,138,0,.14)';
         if (b.w != null) ctx.fillRect(b.x * scale, b.y * scale, Math.max(4, b.w * scale), Math.max(4, b.h * scale));
+        if (b.w != null && !lockedLayers.includes(selectedLayer) && layerKind(f, selectedLayer) !== 'frame') {
+          const size = 14 * canvas.width / canvas.getBoundingClientRect().width, half = size / 2;
+          const handles = [[b.x,b.y],[b.x+b.w/2,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h/2],[b.x+b.w,b.y+b.h],[b.x+b.w/2,b.y+b.h],[b.x,b.y+b.h],[b.x,b.y+b.h/2]];
+          ctx.setLineDash([]); ctx.lineWidth = 2; ctx.strokeStyle = '#D96500'; ctx.fillStyle = '#fff';
+          handles.forEach(([x,y]) => { ctx.fillRect(x * scale - half, y * scale - half, size, size); ctx.strokeRect(x * scale - half, y * scale - half, size, size); });
+        }
         ctx.restore();
       }
     }
@@ -1158,29 +1169,91 @@
     }
     return null;
   }
+  function resizeHandleAt(pos, b, scale) {
+    if (!b || b.w == null || b.h == null) return null;
+    const canvas = $('adminCanvas'), f = collectForm();
+    const hs = 20 * f.canvasWidth / canvas.getBoundingClientRect().width;
+    const handles = {
+      nw: [b.x, b.y], n: [b.x + b.w / 2, b.y], ne: [b.x + b.w, b.y],
+      e: [b.x + b.w, b.y + b.h / 2], se: [b.x + b.w, b.y + b.h],
+      s: [b.x + b.w / 2, b.y + b.h], sw: [b.x, b.y + b.h], w: [b.x, b.y + b.h / 2]
+    };
+    for (const [name, point] of Object.entries(handles)) {
+      if (Math.abs(pos.x - point[0]) <= hs && Math.abs(pos.y - point[1]) <= hs) return name;
+    }
+    return null;
+  }
+  function resizeBounds(start, handle, dx, dy, centered, proportional) {
+    let left = start.x, top = start.y, right = start.x + start.w, bottom = start.y + start.h;
+    const west = handle.includes('w'), east = handle.includes('e'), north = handle.includes('n'), south = handle.includes('s');
+    if (proportional && (west || east) && (north || south)) {
+      const dw = east ? dx : -dx, dh = south ? dy : -dy;
+      const rw = dw / start.w, rh = dh / start.h;
+      const factor = Math.max(5 / start.w, 5 / start.h, 1 + (Math.abs(rw) >= Math.abs(rh) ? rw : rh));
+      const w = start.w * factor, h = start.h * factor;
+      if (centered) return { x: start.x + (start.w - w) / 2, y: start.y + (start.h - h) / 2, w, h };
+      return { x: west ? start.x + start.w - w : start.x, y: north ? start.y + start.h - h : start.y, w, h };
+    }
+    if (west) left += dx; if (east) right += dx;
+    if (north) top += dy; if (south) bottom += dy;
+    if (centered) {
+      if (west) right -= dx; if (east) left -= dx;
+      if (north) bottom -= dy; if (south) top -= dy;
+    }
+    if (right - left < 5) { if (west) left = right - 5; else right = left + 5; }
+    if (bottom - top < 5) { if (north) top = bottom - 5; else bottom = top + 5; }
+    return { x: left, y: top, w: right - left, h: bottom - top };
+  }
+  function scaleLayer(factor) {
+    if (!selectedLayer || lockedLayers.includes(selectedLayer)) return;
+    const f = collectForm(true), b = layerBounds(f, selectedLayer);
+    if (!b || b.w == null || b.h == null) return;
+    const w = Math.max(5, b.w * factor), h = Math.max(5, b.h * factor);
+    writeLayerField(selectedLayer, 'x', b.x + (b.w - w) / 2);
+    writeLayerField(selectedLayer, 'y', b.y + (b.h - h) / 2);
+    writeLayerField(selectedLayer, 'w', w); writeLayerField(selectedLayer, 'h', h);
+    markDirty(); drawPreview(); updateLinks(); renderInspector();
+  }
   function initCanvasDrag() {
     const canvas = $('adminCanvas');
     canvas.addEventListener('pointerdown', e => {
       if (!current) return;
       const pos = mouseFrame(e), f = collectForm();
       if (!f) return;
-      const hit = hitTestLayer(f, pos);
+      const selectedBounds = selectedLayer && layerBounds(f, selectedLayer);
+      const selectedKind = selectedLayer && layerKind(f, selectedLayer);
+      const handle = selectedBounds && selectedKind !== 'text' && selectedKind !== 'frame' && !lockedLayers.includes(selectedLayer)
+        ? resizeHandleAt(pos, selectedBounds, pos.scale) : null;
+      const hit = handle ? { id: selectedLayer, kind: selectedKind } : hitTestLayer(f, pos);
       if (!hit) { selectLayer(null); return; }
       selectLayer(hit.id);
       const b = layerBounds(f, hit.id);
       if (!b || lockedLayers.includes(hit.id) || hit.kind === 'frame') return;
-      dragTarget = hit.id;
-      dragOffset = hit.kind === 'text' ? { x: 0, y: 0 } : { x: pos.x - b.x, y: pos.y - b.y };
-      try { canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; } catch (_) { }
+      dragTarget = handle ? { id: hit.id, mode: 'resize', handle, start: b, x: pos.x, y: pos.y } : { id: hit.id, mode: 'move', kind: hit.kind };
+      dragOffset = hit.kind === 'text' || handle ? { x: 0, y: 0 } : { x: pos.x - b.x, y: pos.y - b.y };
+      try { canvas.setPointerCapture(e.pointerId); canvas.style.cursor = handle ? handle + '-resize' : 'grabbing'; } catch (_) { }
     });
     canvas.addEventListener('pointermove', e => {
-      if (!dragTarget) return;
+      if (!dragTarget) {
+        if (!current) return;
+        const pos = mouseFrame(e), f = collectForm();
+        const b = selectedLayer && layerBounds(f, selectedLayer);
+        const h = b && layerKind(f, selectedLayer) !== 'text' && !lockedLayers.includes(selectedLayer) ? resizeHandleAt(pos, b, pos.scale) : null;
+        canvas.style.cursor = h ? (h === 'n' || h === 's' ? 'ns' : h === 'e' || h === 'w' ? 'ew' : h === 'ne' || h === 'sw' ? 'nesw' : 'nwse') + '-resize' : 'crosshair';
+        return;
+      }
       const pos = mouseFrame(e), f = collectForm(); if (!f) return;
-      const kind = layerKind(f, dragTarget);
-      let nx = pos.x - dragOffset.x, ny = pos.y - dragOffset.y;
-      if (kind === 'text') { nx = pos.x; ny = pos.y; }
-      writeLayerField(dragTarget, 'x', nx);
-      writeLayerField(dragTarget, 'y', ny);
+      if (dragTarget.mode === 'resize') {
+        const b = resizeBounds(dragTarget.start, dragTarget.handle, pos.x - dragTarget.x, pos.y - dragTarget.y, e.altKey, e.shiftKey);
+        writeLayerField(dragTarget.id, 'x', b.x); writeLayerField(dragTarget.id, 'y', b.y);
+        writeLayerField(dragTarget.id, 'w', b.w); writeLayerField(dragTarget.id, 'h', b.h);
+      } else {
+        const kind = layerKind(f, dragTarget.id);
+        let nx = pos.x - dragOffset.x, ny = pos.y - dragOffset.y;
+        if (kind === 'text') { nx = pos.x; ny = pos.y; }
+        writeLayerField(dragTarget.id, 'x', nx);
+        writeLayerField(dragTarget.id, 'y', ny);
+      }
       markDirty(); drawPreview(); updateLinks(); renderInspector();
     });
     const end = () => {
@@ -2188,6 +2261,8 @@
       if (d) nudgeLayer(d[0], d[1]);
     }));
     document.querySelectorAll('#layerInspector [data-center]').forEach(b => b.addEventListener('click', () => centerLayer(b.dataset.center)));
+    if ($('btnLayerGrow')) $('btnLayerGrow').addEventListener('click', () => scaleLayer(1.1));
+    if ($('btnLayerShrink')) $('btnLayerShrink').addEventListener('click', () => scaleLayer(0.9));
     document.addEventListener('keydown', e => {
       if (!selectedLayer || isTypingTarget(document.activeElement)) return;
       if (e.key === 'Escape') { selectLayer(null); return; }

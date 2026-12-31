@@ -26,34 +26,49 @@ export function capabilities(env) {
   const d = driverName(env);
   return {
     driver: d,
-    /* the browser sends base64 only for the github driver, because a Worker has 10ms of CPU */
+    /* The browser sends base64 for GitHub. R2 and B2 receive binary bodies. */
     encoding: d === 'github' ? 'base64' : 'binary',
-    /* the github driver commits the image into the repo, so keep it small */
+    /* Keep repository blobs small; object storage has a larger upload allowance. */
     maxBytes: d === 'github' ? 5 * 1024 * 1024 : 20 * 1024 * 1024,
     allowed: Object.keys(MIME)
   };
 }
 
 export function publicUrl(env, path) {
-  if (driverName(env) === 'github') return '/' + path;
+  if (driverName(env) === 'github' || driverName(env) === 'r2') return '/' + path;
   const base = String(env.B2_PUBLIC_BASE || '').replace(/\/$/, '');
   return base + '/' + path;
 }
 
 function keyFor(env, ext) {
   const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
-  return (driverName(env) === 'github' ? 'assets/uploads/' : 'frames/') + id + '.' + ext;
+  return (driverName(env) === 'b2' ? 'frames/' : 'assets/uploads/') + id + '.' + ext;
+}
+
+function assertDriver(env) {
+  const driver = driverName(env);
+  if (!['github', 'b2', 'r2'].includes(driver)) throw new Error('storage_driver_unsupported');
+  if (driver === 'r2' && !env.FRAMEO_BUCKET) throw new Error('r2_not_configured');
+  return driver;
 }
 
 export async function putImage(env, { bytes, ext, contentType }) {
+  const driver = assertDriver(env);
   const e = String(ext || '').toLowerCase();
   if (!MIME[e]) throw new Error('unsupported_type');
   const path = keyFor(env, e);
-  const type = contentType || MIME[e];
+  /* The extension is allow-listed above; never let the caller choose the served MIME type. */
+  const type = MIME[e];
 
-  if (driverName(env) === 'github') {
+  if (driver === 'github') {
     const sha = await commitFile(env, path, bytes, `frame image ${path}`);
     return { path, url: publicUrl(env, path), fileId: sha };
+  }
+  if (driver === 'r2') {
+    const object = await env.FRAMEO_BUCKET.put(path, bytes, {
+      httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' }
+    });
+    return { path, url: publicUrl(env, path), fileId: object && object.etag || null };
   }
   const out = await b2.uploadFile(env, { name: path, bytes, contentType: type });
   return { path, url: publicUrl(env, path), fileId: out.fileId };
@@ -72,13 +87,20 @@ export function fontCapabilities(env) {
 }
 
 export async function putFont(env, { bytes, ext }) {
+  const driver = assertDriver(env);
   const e = String(ext || '').toLowerCase();
   if (!FONT_MIME[e]) throw new Error('unsupported_type');
   const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
-  const path = (driverName(env) === 'github' ? 'assets/uploads/' : 'fonts/') + id + '.' + e;
-  if (driverName(env) === 'github') {
+  const path = (driver === 'b2' ? 'fonts/' : 'assets/uploads/') + id + '.' + e;
+  if (driver === 'github') {
     const sha = await commitFile(env, path, bytes, 'frame font ' + path);
     return { path, url: publicUrl(env, path), fileId: sha, format: FONT_FORMAT[e], contentType: FONT_MIME[e] };
+  }
+  if (driver === 'r2') {
+    const object = await env.FRAMEO_BUCKET.put(path, bytes, {
+      httpMetadata: { contentType: FONT_MIME[e], cacheControl: 'public, max-age=31536000, immutable' }
+    });
+    return { path, url: publicUrl(env, path), fileId: object && object.etag || null, format: FONT_FORMAT[e], contentType: FONT_MIME[e] };
   }
   const out = await b2.uploadFile(env, { name: path, bytes, contentType: FONT_MIME[e] });
   return { path, url: publicUrl(env, path), fileId: out.fileId, format: FONT_FORMAT[e], contentType: FONT_MIME[e] };
@@ -86,10 +108,26 @@ export async function putFont(env, { bytes, ext }) {
 
 export async function deleteFont(env, { path, fileId }) {
   if (!path) return false;
-  if (driverName(env) === 'github') {
+  if (path.startsWith('assets/uploads/') && env.FRAMEO_BUCKET) {
+    const object = await env.FRAMEO_BUCKET.get(path);
+    if (object) { await env.FRAMEO_BUCKET.delete(path); return true; }
+  }
+  const driver = assertDriver(env);
+  if (driver === 'github') {
     if (!path.startsWith('assets/uploads/')) return false;
     await removeFile(env, path);
     return true;
+  }
+  if (driver === 'r2') {
+    if (!path.startsWith('assets/uploads/')) return false;
+    const object = await env.FRAMEO_BUCKET.get(path);
+    if (object) { await env.FRAMEO_BUCKET.delete(path); return true; }
+    /* A bucket migration leaves older GitHub-backed files readable and removable. */
+    if (path.startsWith('assets/uploads/') && env.GITHUB_TOKEN && env.GITHUB_REPO) {
+      await removeFile(env, path);
+      return true;
+    }
+    return false;
   }
   const id = fileId || (await b2.findFileId(env, path));
   if (!id) return false;
@@ -128,10 +166,22 @@ export async function deleteImage(env, { path, fileId }) {
   if (!path) return false;
   /* seed frames live in the repo under assets/frames and are not ours to delete */
   if (path.startsWith('assets/frames/')) return false;
-  if (driverName(env) === 'github') {
+  if (path.startsWith('assets/uploads/') && env.FRAMEO_BUCKET) {
+    const object = await env.FRAMEO_BUCKET.get(path);
+    if (object) { await env.FRAMEO_BUCKET.delete(path); return true; }
+  }
+  const driver = assertDriver(env);
+  if (driver === 'github') {
     if (!path.startsWith('assets/uploads/')) return false;
     await removeFile(env, path);
     return true;
+  }
+  if (driver === 'r2') {
+    if (!path.startsWith('assets/uploads/')) return false;
+    const object = await env.FRAMEO_BUCKET.get(path);
+    if (object) { await env.FRAMEO_BUCKET.delete(path); return true; }
+    if (env.GITHUB_TOKEN && env.GITHUB_REPO) { await removeFile(env, path); return true; }
+    return false;
   }
   const id = fileId || (await b2.findFileId(env, path));
   if (!id) return false;
@@ -144,14 +194,25 @@ export async function copyImage(env, { path }) {
   const ext = String(path).split('.').pop().toLowerCase();
   if (!MIME[ext]) throw new Error('unsupported_type');
   let bytes;
-  if (driverName(env) === 'github') {
+  const driver = assertDriver(env);
+  if (driver === 'github') {
     const raw = 'https://raw.githubusercontent.com/' + env.GITHUB_REPO + '/' + (env.GITHUB_BRANCH || 'main') + '/' + path;
     const res = await fetch(raw);
     if (!res.ok) throw new Error('copy_source_failed');
     bytes = new Uint8Array(await res.arrayBuffer());
-  } else {
+  } else if (driver === 'b2') {
     bytes = await b2.downloadFile(env, path);
+  } else {
+    const object = await env.FRAMEO_BUCKET.get(path);
+    if (object) bytes = new Uint8Array(await object.arrayBuffer());
+    else if (env.GITHUB_REPO) {
+      const raw = 'https://raw.githubusercontent.com/' + env.GITHUB_REPO + '/' + (env.GITHUB_BRANCH || 'main') + '/' + path;
+      const res = await fetch(raw);
+      if (!res.ok) throw new Error('copy_source_failed');
+      bytes = new Uint8Array(await res.arrayBuffer());
+    } else throw new Error('copy_source_failed');
   }
+  if (bytes.byteLength > capabilities(env).maxBytes) throw new Error('payload_too_large');
   return putImage(env, { bytes, ext, contentType: MIME[ext] });
 }
 

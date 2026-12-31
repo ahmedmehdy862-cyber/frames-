@@ -286,7 +286,7 @@ const Editor = (() => {
           img.set({ left: st.x, top: st.y, scaleX: st.w / img.width, scaleY: st.h / img.height,
             opacity: Number.isFinite(+st.opacity) ? +st.opacity : 1, globalCompositeOperation: st.blendMode || 'source-over',
             selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id),
-            hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor: '#5E3BFF', cornerColor: '#FF8A00', _layerId: st.id });
+            hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor: '#5E3BFF', cornerColor: '#FF8A00', cornerSize: 15, touchCornerSize: 30, padding: 6, borderScaleFactor: 2, transparentCorners: false, uniformScaling: true, uniScaleKey: 'shiftKey', centeredKey: 'altKey', _layerId: st.id });
           stickerObjects[st.id] = img; canvas.add(img);
         }
         finishOne();
@@ -434,7 +434,7 @@ const Editor = (() => {
         frameConfig.stickers.forEach(st=>{
           fabric.Image.fromURL(st.image, (sim, sErr)=>{
             if (sErr || !sim || !sim.width) return;
-            sim.set({ left: st.x, top: st.y, scaleX: st.w / sim.width, scaleY: st.h / sim.height, opacity: Number.isFinite(+st.opacity) ? +st.opacity : 1, globalCompositeOperation: st.blendMode || 'source-over', selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id), hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor:'#5E3BFF', cornerColor:'#FF8A00', _layerId: st.id });
+            sim.set({ left: st.x, top: st.y, scaleX: st.w / sim.width, scaleY: st.h / sim.height, opacity: Number.isFinite(+st.opacity) ? +st.opacity : 1, globalCompositeOperation: st.blendMode || 'source-over', selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id), hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor:'#5E3BFF', cornerColor:'#FF8A00', cornerSize: 15, touchCornerSize: 30, padding: 6, borderScaleFactor: 2, transparentCorners: false, uniformScaling: true, uniScaleKey: 'shiftKey', centeredKey: 'altKey', _layerId: st.id });
             stickerObjects[st.id]=sim; canvas.add(sim); restack(); canvas.renderAll(); renderLayersPanel();
           }, { crossOrigin: 'anonymous' });
         });

@@ -1,5 +1,13 @@
-.frameo-buddy{position:fixed;z-index:9998;inset-inline-start:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:8px;max-width:min(390px,calc(100vw - 96px));font-family:inherit;direction:rtl}
-.frameo-buddy[hidden]{display:none}.frameo-buddy__face{flex:0 0 58px;width:58px;height:58px;padding:2px;border:2px solid #fff;border-radius:50%;background:#f8c96d;box-shadow:0 5px 20px #20112d35;cursor:pointer}.frameo-buddy__face svg{display:block;width:100%;height:100%}
-.frameo-buddy__bubble{min-width:160px;padding:11px 13px;border:1px solid #e7ddef;border-radius:15px 15px 15px 4px;background:#fff;color:#30243a;box-shadow:0 6px 22px #21132a20}.frameo-buddy__bubble p{margin:0;font-size:.88rem;line-height:1.5}.frameo-buddy__actions{display:flex;gap:12px;margin-top:8px}.frameo-buddy__actions button{border:0;background:none;color:#593c70;font:inherit;font-size:.76rem;cursor:pointer;padding:2px}.frameo-buddy__actions button[aria-pressed=true]{color:#bc5a25;font-weight:700}
-@media(max-width:520px){.frameo-buddy{inset-inline-start:8px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(240px,calc(100vw - 116px));gap:5px}.frameo-buddy__face{width:48px;height:48px;flex-basis:48px}.frameo-buddy__bubble{padding:8px 10px}.frameo-buddy__bubble p{font-size:.78rem}}
+.frameo-buddy{position:fixed;z-index:9998;inset-inline-start:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:9px;width:min(390px,calc(100vw - 28px));font-family:inherit;direction:rtl;pointer-events:none}
+.frameo-buddy[hidden]{display:none}
+.frameo-buddy__face{pointer-events:auto;flex:0 0 58px;width:58px;height:58px;padding:2px;border:2px solid #fff;border-radius:50%;background:linear-gradient(145deg,#ffe09b,#f7b94e);box-shadow:0 8px 25px #20112d30;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.frameo-buddy__face:hover{transform:translateY(-3px) rotate(-3deg);box-shadow:0 12px 30px #20112d38}
+.frameo-buddy__face:focus-visible,.frameo-buddy__actions button:focus-visible{outline:3px solid #8d5cc3;outline-offset:3px}
+.frameo-buddy__face svg{display:block;width:100%;height:100%}
+.frameo-buddy__bubble{pointer-events:auto;min-width:0;max-width:310px;padding:12px 14px;border:1px solid #eadcf5;border-radius:18px 18px 18px 5px;background:linear-gradient(150deg,#fff,#fbf8ff);color:#30243a;box-shadow:0 10px 28px #21132a24}
+.frameo-buddy__bubble p{margin:0;font-size:.9rem;line-height:1.55;font-weight:600}
+.frameo-buddy__actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:#76647e;font-size:.72rem}
+.frameo-buddy__actions button{border:0;border-radius:999px;background:#f2eafa;color:#593c70;font:inherit;font-size:.75rem;font-weight:700;cursor:pointer;padding:5px 10px}
+@media(max-width:520px){.frameo-buddy{inset-inline-start:8px;bottom:calc(10px + env(safe-area-inset-bottom));width:min(290px,calc(100vw - 16px));gap:6px}.frameo-buddy__face{width:48px;height:48px;flex-basis:48px}.frameo-buddy__bubble{padding:9px 11px}.frameo-buddy__bubble p{font-size:.8rem}.frameo-buddy__actions{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.frameo-buddy__face{transition:none}}
 @media(prefers-reduced-motion:no-preference){.frameo-buddy:not([hidden]) .frameo-buddy__bubble{animation:buddy-in .22s ease-out}@keyframes buddy-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}}

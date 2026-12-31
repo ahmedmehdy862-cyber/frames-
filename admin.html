@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=2.0.1">
   <link rel="stylesheet" href="/fonts-uploaded.css">
   <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
-  <link rel="stylesheet" href="css/admin.css?v=2.0.2">
+  <link rel="stylesheet" href="css/admin.css?v=2.0.4">
 </head>
 <body class="admin-body">
   <h1 class="sr-only">لوحة تحكم FRAMEO</h1>
@@ -226,7 +226,7 @@
 
           <div class="admin-card">
             <h3 class="admin-card__title">الطبقات <small>الترتيب من تحت لفوق — بالأسهم أو بالسحب على الحاسوب</small></h3>
-            <p class="admin-hint layers-hint">اختر طبقة من القائمة أو اضغط عليها داخل المعاينة، ثم حرّكها بالأسهم أو بالسحب. العين تُخفي الطبقة، والقفل يمنع تحريكها بالخطأ.</p>
+            <p class="admin-hint layers-hint">اختر الطبقة من القائمة أو اضغط عليها في المعاينة. اسحبها للتحريك، واسحب مقابض الزوايا لتغيير الحجم. Shift يحافظ على التناسب، وAlt يغيّر الحجم من المنتصف.</p>
             <div id="layerInspector" class="layer-inspector" hidden>
               <div class="layer-inspector__head">
                 <div><strong id="layerInspectorName">—</strong><small id="layerInspectorType"></small></div>
@@ -260,7 +260,11 @@
                   </div>
                 </div>
               </div>
-              <small class="admin-hint">بعد اختيار الطبقة يمكنك تحريكها بأسهم لوحة المفاتيح (Shift = 10×).</small>
+              <div class="layer-scale-tools" role="group" aria-label="تكبير وتصغير الطبقة">
+                <button type="button" id="btnLayerShrink" class="btn btn--ghost">− أصغر 10٪</button>
+                <button type="button" id="btnLayerGrow" class="btn btn--amber">＋ أكبر 10٪</button>
+              </div>
+              <small class="admin-hint">من الزوايا: اسحب للتكبير والتصغير، Shift يحافظ على النسبة، Alt يجعل التغيير من المنتصف. الأسهم للتحريك (Shift = 10×).</small>
               <small id="layerLockNote" class="layer-lock-note" hidden></small>
             </div>
             <div id="layersList" class="layers-list"></div>
@@ -351,6 +355,7 @@
           </div>
         </div>
         <p class="admin-hint">أرقام حقيقية من قاعدة البيانات: كل زيارة بتتسجل من غير كوكيز ومن غير أي خدمة خارجية، والزوّار بيتحسبوا ببصمة يومية مش بتترابط بين الأيام.</p>
+        <p id="statsTrackingNotice" class="admin-hint" role="status" hidden>تسجيل الزيارات متوقف: أضف السر STATS_SALT في إعدادات Cloudflare لتبدأ الإحصائيات في الظهور.</p>
         <div id="statsEmpty" class="stats-empty" hidden>
           <strong>مفيش بيانات لسه</strong>
           <span>الأرقام هتبدأ تظهر أول ما حد يفتح الموقع بعد النشر.</span>
@@ -455,11 +460,10 @@
   <div id="toastContainer" class="toast-wrap" aria-live="polite"></div>
 
   <script src="js/vendor/dompurify.min.js?v=2.0.1"></script>
-  <script>if (!window.DOMPurify) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"><\/script>');</script>
   <script src="js/config.js?v=2.0.1"></script>
   <script src="js/api.js?v=2.0.2"></script>
   <script src="js/app.js?v=2.0.1"></script>
-  <script src="js/importers.js?v=2.0.2"></script>
-  <script src="js/admin.js?v=2.0.2"></script>
+  <script src="js/importers.js?v=2.0.3"></script>
+  <script src="js/admin.js?v=2.0.4"></script>
 </body>
 </html>

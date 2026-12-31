@@ -12,7 +12,11 @@ export async function onRequestGet({ request, env }) {
   const days = Math.min(90, Math.max(1, +(url.searchParams.get('days') || 7)));
   const since = new Date(Date.now() - (days - 1) * DAY).toISOString().slice(0, 10) + 'T00:00:00.000Z';
 
-  const q = async (sql, params) => { try { return await all(env, sql, params); } catch (e) { return []; } };
+  let queryFailed = false;
+  const q = async (sql, params) => {
+    try { return await all(env, sql, params); }
+    catch (_) { queryFailed = true; return []; }
+  };
 
   const totals = await q(
     `select sum(case when kind = 'view' then 1 else 0 end) as views,
@@ -42,11 +46,15 @@ export async function onRequestGet({ request, env }) {
        from frames f left join page_events e on e.frame_id = f.id and e.ts >= ? and e.kind in ('frame_open','export')
       group by f.id order by opens desc, exports desc, f.name asc limit 100`, [since]);
 
+  /* A missing events table used to look exactly like a real zero. Surface it. */
+  if (queryFailed) return fail('stats_storage_unavailable', 503);
+
   const t = (totals[0] || {});
   const views = Number(t.views || 0);
   return json({
     days,
     since,
+    tracking_enabled: Boolean(env.STATS_SALT),
     totals: {
       views,
       visitors: Number(t.visitors || 0),

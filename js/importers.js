@@ -10,16 +10,8 @@
 const Importers = (() => {
   // المحلي أولاً (يعمل أوفلاين) ثم CDN كاحتياط
   const LIBS = {
-    psd: [
-      'js/vendor/ag-psd.js',
-      'https://cdn.jsdelivr.net/npm/ag-psd@28.0.1/dist/bundle.js'
-    ],
-    tiff: [
-      'js/vendor/pako.min.js',
-      'js/vendor/UTIF.js',
-      'https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js',
-      'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js'
-    ]
+    psd: ['js/vendor/ag-psd.js'],
+    tiff: ['js/vendor/pako.min.js', 'js/vendor/UTIF.js']
   };
   const MAX_SRC = 500 * 1024 * 1024;       // الملف الأصلي (يُقرأ محلياً فقط)
   const MAX_PIXELS = 120e6;                // حماية الذاكرة
