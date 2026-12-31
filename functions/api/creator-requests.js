@@ -5,6 +5,14 @@ import { json, fail, readJson } from '../_lib/http.js';
 import { first, run, now } from '../_lib/db.js';
 import { readSession } from '../_lib/session.js';
 
+export async function onRequestGet({ request, env }) {
+  if (!env.DB) return fail('db_not_configured', 503);
+  const current = await readSession(env, request);
+  if (!current) return fail('unauthorized', 401);
+  const row = await first(env, 'select id,note,status,created_at,decided_at from creator_requests where user_id = ? order by created_at desc limit 1', [current.user.id]);
+  return json({ request: row || null });
+}
+
 const sameOrigin = (request) => {
   const origin = request.headers.get('origin');
   if (!origin) return false;

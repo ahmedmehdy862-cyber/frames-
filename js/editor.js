@@ -182,6 +182,7 @@ const Editor = (() => {
       el.canvasContainer.style.display = '';
       el.canvasControls.style.display = '';
       App.showToast('تم رفع الصورة بنجاح', 'success');
+      if (window.FrameoBuddy) FrameoBuddy.photoAdded();
     };
     r.readAsDataURL(file);
   }

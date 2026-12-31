@@ -10,7 +10,7 @@ import { toPublic } from '../../_lib/frames.js';
 
 const findLink = async (env, token) => {
   const raw = String(token || '');
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(raw)) return null;
+  if (!/^[A-Za-z0-9_-]{22,}$/.test(raw)) return null;
   const hash = await sha256Hex(raw);
   return first(
     env,

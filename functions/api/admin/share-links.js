@@ -14,7 +14,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DAY = 24 * 3600 * 1000;
 
 const newToken = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  /* 128 random bits keep links compact while remaining impractical to guess. */
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
   let s = '';
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

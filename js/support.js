@@ -63,7 +63,11 @@
         const response = await fetch('/api/support', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: form.elements.message.value, contact: form.elements.contact.value, page: location.pathname, frame, screenshot }) });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error === 'rate_limited' ? 'وصلنا الحد اليومي للبلاغات من جهازك. جرّب بكرة.' : data.error === 'db_not_configured' ? 'الدعم مش متاح مؤقتًا. جرّب بعد شوية.' : 'تعذّر إرسال البلاغ. حاول تاني.');
-        status.textContent = data.email_sent ? 'وصل البلاغ واترسل لإدارة الموقع على البريد.' : 'وصل البلاغ واتحفظ للمراجعة. تعذّر تأكيد الإرسال بالبريد؛ البلاغ محفوظ في لوحة الإدارة.';
+        status.textContent = data.email_sent
+          ? 'وصل البلاغ واتحفظ، واترسل تنبيه لإدارة الموقع على البريد.'
+          : data.email_status === 'not_configured'
+            ? 'وصل البلاغ واتحفظ للمراجعة. تنبيه البريد لسه مش متظبط؛ البلاغ ظاهر في لوحة الإدارة.'
+            : 'وصل البلاغ واتحفظ للمراجعة. خدمة البريد ما أكدتش الإرسال؛ البلاغ ظاهر في لوحة الإدارة.';
         form.reset(); screenshot = ''; preview.hidden = true; preview.removeAttribute('src');
       } catch (err) { status.textContent = err.message || 'تعذّر إرسال البلاغ.'; }
       finally { submit.disabled = false; }

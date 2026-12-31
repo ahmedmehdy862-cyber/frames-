@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171923">
+  <title>حساب المنشئ | FRAMEO</title>
+  <link rel="stylesheet" href="css/fonts.css?v=2.0.1">
+  <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
+  <link rel="stylesheet" href="css/creator.css?v=1">
+</head>
+<body class="admin-body creator-page">
+  <header class="admin-header"><div class="admin-header__inner">
+    <a href="index.html" class="logo" aria-label="FRAMEO"><span class="logo__mark"></span><span class="logo__word"></span></a>
+    <a href="index.html" class="btn btn--ghost btn--sm">العودة للموقع</a>
+  </div></header>
+  <main class="creator-shell">
+    <section class="creator-intro"><span class="fx-mark fx-mark--sq" aria-hidden="true"><span class="fx-mark__t">FRAMEO</span></span><h1>مساحة منشئي فريمو</h1><p>اعمل حسابك، قدّم طلب منشئ، وبعد الموافقة ارفع فريماتك. كل فريم جديد أو تعديل على فريم منشور يمر بمراجعة الإدارة قبل ما يظهر للناس.</p></section>
+    <p id="creatorNotice" class="creator-notice" role="status" aria-live="polite" hidden></p>
+
+    <section id="creatorAuth" class="creator-card">
+      <div class="creator-auth-grid">
+        <form id="creatorRegister" class="creator-form">
+          <h2>حساب جديد</h2>
+          <label>اسمك<input class="input" name="display_name" maxlength="80" required autocomplete="name"></label>
+          <label>البريد الإلكتروني<input class="input" name="email" type="email" required autocomplete="email" dir="ltr"></label>
+          <label>كلمة مرور (10 أحرف على الأقل)<input class="input" name="password" type="password" minlength="10" required autocomplete="new-password" dir="ltr"></label>
+          <button class="btn btn--amber" type="submit">إنشاء حساب</button>
+        </form>
+        <form id="creatorLogin" class="creator-form">
+          <h2>عندي حساب</h2>
+          <label>البريد الإلكتروني<input class="input" name="email" type="email" required autocomplete="username" dir="ltr"></label>
+          <label>كلمة المرور<input class="input" name="password" type="password" required autocomplete="current-password" dir="ltr"></label>
+          <button class="btn btn--ghost" type="submit">تسجيل الدخول</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="creatorViewer" class="creator-card" hidden>
+      <div class="creator-card__head"><div><h2>طلب حساب منشئ</h2><p>حسابك العادي جاهز. اكتب نبذة قصيرة عن الفريمات اللي حابب تنشرها، والإدارة هتراجع الطلب.</p></div><button type="button" id="creatorLogout" class="btn btn--ghost btn--sm">خروج</button></div>
+      <form id="creatorRequestForm" class="creator-form"><label>نبذة عن شغلك (اختياري)<textarea class="input" name="note" maxlength="400" rows="4" placeholder="نوع الفريمات أو أسلوبك في التصميم"></textarea></label><button type="submit" class="btn btn--amber">إرسال طلب المنشئ</button></form>
+      <p id="creatorRequestStatus" class="creator-notice" role="status"></p>
+    </section>
+
+    <section id="creatorWorkspace" class="creator-card" hidden>
+      <div class="creator-card__head"><div><h2 id="creatorGreeting">فريماتك</h2><p>الفريمات الجديدة والتعديلات بتفضل قيد المراجعة لحد موافقة الإدارة.</p></div><button type="button" id="creatorLogout2" class="btn btn--ghost btn--sm">خروج</button></div>
+      <div class="creator-workspace-grid">
+        <form id="creatorFrameForm" class="creator-form">
+          <input type="hidden" name="previous_id">
+          <h3 id="creatorFrameFormTitle">إضافة فريم</h3>
+          <label>اسم الفريم<input class="input" name="name" maxlength="120" required placeholder="مثلاً: إطار تكريم فريقنا"></label>
+          <label>صورة الفريم<input class="input" name="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <div class="creator-grid4">
+            <label>عرض اللوحة<input class="input" name="canvasWidth" type="number" min="200" max="4096" value="1080" required></label>
+            <label>ارتفاع اللوحة<input class="input" name="canvasHeight" type="number" min="200" max="4096" value="1080" required></label>
+            <label>عرض فتحة الصورة<input class="input" name="photoWidth" type="number" min="5" value="756" required></label>
+            <label>ارتفاع فتحة الصورة<input class="input" name="photoHeight" type="number" min="5" value="756" required></label>
+          </div>
+          <div class="creator-grid2">
+            <label>موضع الفتحة X<input class="input" name="photoX" type="number" value="162" required></label>
+            <label>موضع الفتحة Y<input class="input" name="photoY" type="number" value="162" required></label>
+          </div>
+          <label>الظهور بعد الموافقة<select class="input" name="visibility"><option value="public">عام في قائمة الفريمات</option><option value="private">بالرابط فقط</option></select></label>
+          <div class="creator-form-actions"><button type="submit" class="btn btn--amber" id="creatorSaveFrame">إرسال للمراجعة</button><button type="button" class="btn btn--ghost" id="creatorCancelEdit" hidden>إلغاء التعديل</button></div>
+          <small class="admin-hint">مسموح PNG وJPG وWebP. صورة المستخدم تفضل على جهاز الزائر، ومش بتترفع مع الفريم.</small>
+        </form>
+        <div><h3>فريماتك وحالتها</h3><div id="creatorFrames" class="creator-frames" aria-live="polite"></div></div>
+      </div>
+    </section>
+  </main>
+  <script src="js/creator.js?v=1" defer></script>
+</body>
+</html>

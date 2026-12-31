@@ -95,7 +95,7 @@
     <div id="tabFrames" class="admin-layout">
       <aside class="admin-sidebar">
         <div class="admin-sidebar__head">
-          <h3>الإطارات <span id="framesCount">0</span></h3>
+          <h3>الإطارات <span id="framesCount">0</span> <span id="pendingFramesCount" class="badge badge--private" hidden></span></h3>
           <button id="btnNewFrame" type="button" class="btn btn--amber btn--sm">+ إطار جديد</button>
         </div>
         <input id="framesSearch" type="search" class="input admin-search" placeholder="ابحث بالاسم أو المعرّف…" aria-label="بحث في الإطارات">
@@ -225,8 +225,8 @@
           </div>
 
           <div class="admin-card">
-            <h3 class="admin-card__title">الطبقات <small>الترتيب من تحت لفوق — بالأسهم أو بالسحب على الحاسوب</small></h3>
-            <p class="admin-hint layers-hint">اختر الطبقة من القائمة أو اضغط عليها في المعاينة. اسحبها للتحريك، واسحب مقابض الزوايا لتغيير الحجم. Shift يحافظ على التناسب، وAlt يغيّر الحجم من المنتصف.</p>
+            <h3 class="admin-card__title">عناصر التصميم القابلة للتحريك <small>تظهر فوق الفريم ويقدر الزائر يضبطها</small></h3>
+            <p class="admin-hint layers-hint">دي الصور والملصقات اللي تظهر كعناصر مستقلة. اختر عنصرًا من القائمة أو المعاينة لتحريكه وتغيير حجمه. الفريم الأساسي ثابت ويغطي مساحة التصميم.</p>
             <div id="layerInspector" class="layer-inspector" hidden>
               <div class="layer-inspector__head">
                 <div><strong id="layerInspectorName">—</strong><small id="layerInspectorType"></small></div>
@@ -272,25 +272,25 @@
               <button type="button" id="btnResetLayers" class="btn btn--ghost btn--sm">إعادة ضبط الترتيب</button>
               <button type="button" id="btnShowAllLayers" class="btn btn--ghost btn--sm">إظهار الكل</button>
               <button type="button" id="btnUnlockAllLayers" class="btn btn--ghost btn--sm">فتح الكل</button>
-              <button type="button" id="btnAddSticker" class="btn btn--ghost btn--sm">+ ملصق / صورة إضافية</button>
-              <button type="button" id="btnImportStickerLayers" class="btn btn--amber btn--sm">استيراد PSD / TIFF / SVG كطبقات قابلة للتحريك</button>
+              <button type="button" id="btnAddSticker" class="btn btn--ghost btn--sm">+ صورة أو ملصق واحد</button>
+              <button type="button" id="btnImportStickerLayers" class="btn btn--amber btn--sm">استيراد PSD / TIFF / SVG كعناصر قابلة للتحريك</button>
               <input type="file" id="stickerLayerFile" class="sr-only" accept=".psd,.psb,.tif,.tiff,.svg,image/svg+xml,image/tiff,image/vnd.adobe.photoshop" aria-label="اختيار ملف بطبقات قابلة للتحريك">
             </div>
-            <p class="admin-hint">كل عنصر محفوظ لوحده كصورة شفافة عالية الجودة أو كـ SVG، ويتحرك ويتغير حجمه في محرر الزائر. صيغة TIFF تستخرج الطبقات إذا كانت محفوظة داخله من Photoshop.</p>
+            <p class="admin-hint">كل عنصر هنا يفضل مستقلًا في محرر الزائر. صور الطبقات بتتحول لصور شفافة، وSVG يفضل SVG. TIFF يستخرج طبقاته المحفوظة من Photoshop.</p>
             <div id="stickersBox" style="margin-top:12px"></div>
           </div>
 
           <div class="admin-card">
             <div class="row-between">
-              <h3 class="admin-card__title" style="margin:0">طبقات الإطار</h3>
+              <h3 class="admin-card__title" style="margin:0">مكونات صورة الفريم الثابتة</h3>
               <span class="badge badge--private" id="layersCountBadge" hidden></span>
             </div>
-            <p class="admin-hint">المسار ده لتركيب الإطار نفسه: ارفع PSD/PSB أو صور متعددة، وحدّد فتحة الصورة والنص والرسم. الطبقات هنا أجزاء ثابتة من الإطار. لو عايز كل طبقة تتحرك أثناء التصميم، استخدم «كطبقات قابلة للتحريك» بالأعلى.</p>
+            <p class="admin-hint">استخدم المسار ده لو بتبني صورة الفريم من PSD/PSB أو صور متعددة. كل الطبقات هنا جزء ثابت من الفريم ومش عناصر مستقلة للزائر. عشان تضيف ملصقًا يتحرك، استخدم القسم اللي فوق.</p>
             <p class="admin-hint admin-hint--warn">الطبقات بتطلع زي ما هي مسطحة: أنماط الدمج والتأثيرات (الظل، الإطار، اللمعة) مش بتفضل قابلة للتعديل جوه الإطار. راجع المعاينة قبل النشر.</p>
             <div class="row-gap">
               <input type="file" id="layerFiles" class="input" multiple accept=".psd,.psb,image/png,image/webp,image/jpeg">
-              <button type="button" id="btnImportLayers" class="btn btn--amber btn--sm">استيراد كطبقات</button>
-              <button type="button" id="btnClearLayers" class="btn btn--ghost btn--sm">مسح الطبقات</button>
+              <button type="button" id="btnImportLayers" class="btn btn--amber btn--sm">تركيب كطبقات ثابتة</button>
+              <button type="button" id="btnClearLayers" class="btn btn--ghost btn--sm">مسح مكونات الفريم</button>
             </div>
             <div id="layersMap" class="layers-map"></div>
           </div>
@@ -464,6 +464,6 @@
   <script src="js/api.js?v=2.0.2"></script>
   <script src="js/app.js?v=2.0.1"></script>
   <script src="js/importers.js?v=2.0.3"></script>
-  <script src="js/admin.js?v=2.0.7"></script>
+  <script src="js/admin.js?v=2.0.8"></script>
 </body>
 </html>

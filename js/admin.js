@@ -108,7 +108,9 @@
       if (body) body.hidden = true;
       if (empty) {
         empty.hidden = false;
-        empty.innerHTML = '<strong>مفيش بيانات لسه</strong><span>الأرقام هتبدأ تظهر أول ما حد يفتح الموقع بعد النشر.</span>';
+        empty.innerHTML = data && !data.tracking_enabled
+          ? '<strong>تسجيل الزيارات متوقف</strong><span>أضف STATS_SALT في Cloudflare Pages → Settings → Variables and Secrets، وبعدها الزيارات الجديدة هتبدأ تتسجل. الزيارات السابقة مش هتتعوّض.</span>'
+          : '<strong>مفيش بيانات لسه</strong><span>الإحصائيات هتبدأ بعد أول زيارة من وقت تفعيل التسجيل.</span>';
       }
       return;
     }
@@ -398,6 +400,9 @@
 
   function renderList() {
     const list = $('framesList'); list.textContent = '';
+    const pendingCount = frames.filter(f => f.approved === false).length;
+    const pendingBadge = $('pendingFramesCount');
+    if (pendingBadge) { pendingBadge.textContent = pendingCount ? 'بانتظار الموافقة: ' + pendingCount : ''; pendingBadge.hidden = !pendingCount; }
     const q = searchQuery.trim().toLowerCase();
     const shown = frames.filter(f =>
       (filter === 'all' || f.visibility === filter) &&
@@ -417,10 +422,26 @@
       const badge = document.createElement('span'); badge.className = 'badge ' + (f.visibility === 'public' ? 'badge--public' : 'badge--private');
       badge.textContent = f.visibility === 'public' ? 'عام' : 'خاص';
       const bw = document.createElement('div'); bw.appendChild(badge);
+      if (f.approved === false) {
+        const pending = document.createElement('span'); pending.className = 'badge badge--private'; pending.textContent = 'بانتظار المراجعة'; pending.style.marginInlineStart = '6px'; bw.appendChild(pending);
+      }
       meta.append(nm, sm, bw);
       const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'btn btn--ghost btn--sm'; cp.title = 'نسخ الرابط'; cp.textContent = '🔗';
       cp.addEventListener('click', ev => { ev.stopPropagation(); copyText(frameLink(f)); });
       row.append(img, meta, cp);
+      if (f.approved === false) {
+        const approve = document.createElement('button'); approve.type = 'button'; approve.className = 'btn btn--amber btn--sm';
+        approve.textContent = 'موافقة النشر'; approve.setAttribute('aria-label', 'الموافقة على نشر ' + f.name);
+        approve.addEventListener('click', async ev => {
+          ev.stopPropagation(); approve.disabled = true;
+          try {
+            await Api.approveFrame(f.id, 'approve');
+            f.approved = true; f.approved_at = new Date().toISOString();
+            renderList(); toast('تمت الموافقة على نشر الفريم', 'success');
+          } catch (err) { approve.disabled = false; toast(errText(err), 'error'); }
+        });
+        row.appendChild(approve);
+      }
       row.addEventListener('click', () => selectFrame(f.id));
       list.appendChild(row);
     });
@@ -503,9 +524,7 @@
   }
 
   function frameLink(f) {
-    const u = new URL('editor.html', location.href);
-    u.search = '';
-    u.searchParams.set('frame', f.id);
+    const u = new URL('/f/' + encodeURIComponent(f.id), location.origin);
     return u.toString();
   }
   function updateLinks() {

@@ -63,6 +63,7 @@ export async function onRequestPost({ request, env }) {
     .bind(id, createdAt, message, contact || null, page, frame, mime, b64, visitor).run();
 
   let emailSent = false;
+  let emailStatus = 'not_configured';
   if (env.RESEND_API_KEY && env.OWNER_EMAIL && env.SUPPORT_FROM) {
     const attachment = b64 ? [{ filename: 'frameo-support-screenshot.' + (mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'), content: b64, content_type: mime }] : undefined;
     const mail = {
@@ -74,8 +75,9 @@ export async function onRequestPost({ request, env }) {
     try {
       const response = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(mail) });
       emailSent = response.ok;
+      emailStatus = response.ok ? 'sent' : 'provider_rejected';
       if (emailSent) await env.DB.prepare('update support_reports set email_sent = 1 where id = ?').bind(id).run();
-    } catch (_) { emailSent = false; }
+    } catch (_) { emailSent = false; emailStatus = 'provider_unavailable'; }
   }
-  return json({ ok: true, id, email_sent: emailSent });
+  return json({ ok: true, id, email_sent: emailSent, email_status: emailStatus });
 }

@@ -6,7 +6,7 @@ import { driverName } from '../_lib/storage.js';
 
 export async function onRequestGet({ env }) {
   const storage = driverName(env);
-  const out = { ok: false, db: false, stats_tracking: Boolean(env.STATS_SALT), storage, storage_ready: false, write_token: null, frames: null, repo_mb: null, repo_http: null, repo: null };
+  const out = { ok: false, db: false, stats_tracking: Boolean(env.STATS_SALT), support_email_ready: Boolean(env.RESEND_API_KEY && env.OWNER_EMAIL && env.SUPPORT_FROM), storage, storage_ready: false, write_token: null, frames: null, repo_mb: null, repo_http: null, repo: null };
 
   try {
     const row = await first(env, 'select count(*) as n from frames');
