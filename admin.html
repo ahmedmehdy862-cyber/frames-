@@ -20,7 +20,7 @@
   <section id="setupNotice" class="gate" hidden>
     <div class="gate__card gate__card--wide">
       <div class="gate__brand"><span class="logo__mark"></span><span class="logo__word"></span></div>
-      <h2>لوحة التحكم محتاجة ربطاً</h2>
+      <h2>لوحة التحكم محتاجة ربط</h2>
       <p id="setupNoticeNote" class="gate__err" role="alert"></p>
       <p>اللوحة بقت على Cloudflare Pages + D1، والصور على Backblaze B2. الخطوات كاملة في <code dir="ltr">SETUP-AR.md</code>:</p>
       <ol class="gate__steps">
@@ -79,6 +79,7 @@
         <a href="index.html" class="logo" aria-label="FRAMEO"><span class="logo__mark"></span><span class="logo__word"></span></a>
         <nav class="tabs" aria-label="أقسام اللوحة">
           <button type="button" class="tab-btn active" data-tab="frames">الإطارات</button>
+          <button type="button" class="tab-btn" data-tab="stats" id="tabStatsBtn" hidden>الإحصائيات</button>
           <button type="button" class="tab-btn" data-tab="accounts" id="tabAccountsBtn" hidden>الحسابات</button>
         </nav>
         <div class="admin-header__actions">
@@ -177,6 +178,17 @@
                   <option value="fixed">لون واحد مقفول — زي ما هو في الإطار</option>
                 </select>
               </label>
+              <div id="fontsPolicyBox" class="fonts-policy" hidden style="grid-column:1/-1">
+                <small class="admin-hint">الخطوط المسموحة للزائر — القايمة بتيجي من مكتبة الخطوط فوق:</small>
+                <div id="fontsPolicyList" class="fonts-policy__list"></div>
+              </div>
+              <label>الخط عند الزائر
+                <select id="fFontPolicy" class="input">
+                  <option value="all">كل الخطوط — الزائر يختار براحته</option>
+                  <option value="set">الخطوط اللي هحددها بس</option>
+                  <option value="locked">خط واحد مقفول — زي ما صمّمت الإطار</option>
+                </select>
+              </label>
               <label>حجم الخط عند الزائر
                 <select id="fTextSizePolicy" class="input">
                   <option value="open">الزائر يقدر يكبّر ويصغّر</option>
@@ -213,7 +225,7 @@
           </div>
 
           <div class="admin-card">
-            <h3 class="admin-card__title">الطبقات <small>الترتيب من الأسفل للأعلى — استخدم الأسهم أو اسحب على الحاسوب</small></h3>
+            <h3 class="admin-card__title">الطبقات <small>الترتيب من تحت لفوق — بالأسهم أو بالسحب على الحاسوب</small></h3>
             <p class="admin-hint layers-hint">اختر طبقة من القائمة أو اضغط عليها داخل المعاينة، ثم حرّكها بالأسهم أو بالسحب. العين تُخفي الطبقة، والقفل يمنع تحريكها بالخطأ.</p>
             <div id="layerInspector" class="layer-inspector" hidden>
               <div class="layer-inspector__head">
@@ -323,6 +335,39 @@
       </main>
     </div>
 
+
+    <!-- تبويب الإحصائيات -->
+    <div id="tabStats" class="stats" hidden>
+      <div class="admin-card">
+        <div class="row-between">
+          <h3 class="admin-card__title" style="margin:0">الإحصائيات</h3>
+          <div class="row-gap" id="statsRange">
+            <button type="button" class="btn btn--ghost btn--sm" data-days="7">7 أيام</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-days="30">30 يوم</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-days="90">90 يوم</button>
+          </div>
+        </div>
+        <p class="admin-hint">أرقام حقيقية من قاعدة البيانات: كل زيارة بتتسجل من غير كوكيز ومن غير أي خدمة خارجية، والزوّار بيتحسبوا ببصمة يومية مش بتترابط بين الأيام.</p>
+        <div id="statsEmpty" class="stats-empty" hidden>
+          <strong>مفيش بيانات لسه</strong>
+          <span>الأرقام هتبدأ تظهر أول ما حد يفتح الموقع بعد النشر.</span>
+        </div>
+        <div id="statsBody" hidden>
+          <div class="stats-cards" id="statsCards"></div>
+          <div class="stats-chart" id="statsChart"></div>
+          <div class="admin-grid2" style="margin-top:18px">
+            <div>
+              <h4 class="stats-h">أكتر الصفحات</h4>
+              <div class="table-wrap"><table class="acc-table"><thead><tr><th>الصفحة</th><th>مشاهدات</th><th>زوّار</th></tr></thead><tbody id="statsPages"></tbody></table></div>
+            </div>
+            <div>
+              <h4 class="stats-h">مصادر الزيارة</h4>
+              <div class="table-wrap"><table class="acc-table"><thead><tr><th>المصدر</th><th>مشاهدات</th></tr></thead><tbody id="statsRefs"></tbody></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <!-- تبويب الحسابات -->
     <div id="tabAccounts" class="accounts" hidden>
       <div class="admin-card">
