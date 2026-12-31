@@ -1,5 +1,57 @@
 [
   {
+    "id": "frame-msedo",
+    "name": "إطار جديد",
+    "visibility": "public",
+    "imagePath": "assets/uploads/6ec7a12e-40a1-4691-8948-7b34938c7fef.webp",
+    "image": "/assets/uploads/6ec7a12e-40a1-4691-8948-7b34938c7fef.webp",
+    "canvasWidth": 2500,
+    "canvasHeight": 2500,
+    "photoArea": {
+      "x": 710,
+      "y": 710,
+      "width": 1080,
+      "height": 1080
+    },
+    "textColors": [
+      "#FFFFFF",
+      "#FBAE42"
+    ],
+    "colorPolicy": "all",
+    "textSizePolicy": "open",
+    "text": {
+      "name": {
+        "x": 1250,
+        "y": 1873,
+        "fontSize": 72,
+        "fontWeight": "bold",
+        "color": "#ffffff",
+        "align": "center",
+        "label": "الاسم",
+        "placeholder": "أدخل اسمك",
+        "fontFamily": "Cairo"
+      }
+    },
+    "stickers": [],
+    "layers": [
+      {
+        "id": "layer",
+        "name": "فريم-نهائي",
+        "asset": "assets/uploads/44579db9-f6e3-4558-8dbf-52575c80ef39.png",
+        "role": "photo",
+        "x": 710,
+        "y": 710,
+        "w": 1080,
+        "h": 1080
+      }
+    ],
+    "layerOrder": [
+      "layer"
+    ],
+    "layerHidden": [],
+    "layerLocked": []
+  },
+  {
     "id": "frame-ms91s",
     "name": "تحدي ديسمبر بلون تاني",
     "visibility": "public",
@@ -16,16 +68,19 @@
     "textColors": [
       "#FFFFFF"
     ],
+    "colorPolicy": "fixed",
+    "textSizePolicy": "open",
     "text": {
       "name": {
-        "x": 539,
-        "y": 962,
+        "x": 540,
+        "y": 965,
         "fontSize": 72,
         "fontWeight": "bold",
         "color": "#ffffff",
         "align": "center",
         "label": "الاسم",
-        "placeholder": "أدخل اسمك"
+        "placeholder": "أحمد مهدي",
+        "fontFamily": "DG Bebo"
       }
     },
     "stickers": [],
@@ -35,6 +90,8 @@
       "name"
     ],
     "layerHidden": [],
-    "layerLocked": []
+    "layerLocked": [
+      "photo"
+    ]
   }
 ]
