@@ -55,9 +55,9 @@
     order: 1;
     flex: 1 1 auto;
     min-height: 58vh;
-    /* the layers bar (58px at bottom:78px) and the zoom controls float here:
-       reserve the band so fitCanvas() sizes the frame above them */
-    padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    /* Reserve room for the expanded zoom + nudge controls and the collapsible
+       layers panel so neither overlays the other on a phone. */
+    padding-bottom: calc(204px + env(safe-area-inset-bottom, 0px));
   }
 
   .sidebar {
@@ -86,14 +86,15 @@
 
   .canvas-controls {
     bottom: 14px;
-    width: auto;
-    max-width: calc(100% - 24px);
-    padding: 10px 14px;
-    gap: 8px;
+    width: calc(100% - 20px);
+    max-width: none;
+    box-sizing: border-box;
+    padding: 8px;
+    gap: 6px;
     flex-wrap: wrap;
     justify-content: center;
   }
-  .canvas-controls .form-range { width: 90px; }
+  .canvas-controls .form-range { width: clamp(56px, 18vw, 84px); }
   .ctrl-label { display: none; }
   .photo-nudge {
     flex: 1 0 100%; justify-content: center;

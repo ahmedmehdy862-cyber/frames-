@@ -748,7 +748,8 @@
   /* the zoom controls live at bottom:14px and the reserved band starts at
      padding-bottom:168px, so the bar sits between them: clear of the canvas
      above and clear of the controls below */
-  .fc-layers { top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 96px; }
+  /* Keep the layers panel above the taller two-row mobile controls. */
+  .fc-layers { top: auto; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 12px; inset-inline-end: 12px; width: auto; max-width: none; max-height: 96px; }
   .fc-layer { padding: 9px 10px; }
   .fc-layer__move button { min-width: 44px; height: 44px; }
 }
