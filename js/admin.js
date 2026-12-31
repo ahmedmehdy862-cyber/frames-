@@ -854,25 +854,26 @@
     const box = $('layersList'); if (!box) return; box.textContent = '';
     const all = defaultLayerOrder(f);
     const order = (f.layerOrder && f.layerOrder.length ? f.layerOrder : all).filter(id => all.includes(id));
-    const full = [...order, ...all.filter(x => !order.includes(x))];
+    const full = [...order, ...all.filter(x => !order.includes(x))].filter(id => id !== 'photo' && id !== 'frame');
+    full.unshift('photo', 'frame');
     full.forEach(id => {
       const type = layerKind(f, id);
-      const hidden = hiddenLayers.includes(id);
-      const locked = lockedLayers.includes(id);
+      const hidden = id !== 'frame' && hiddenLayers.includes(id);
+      const locked = id === 'frame' || lockedLayers.includes(id);
       const div = document.createElement('div');
       div.className = 'layer-item layer-item--' + type
         + (selectedLayer === id ? ' is-selected' : '')
         + (hidden ? ' is-hidden' : '')
         + (locked ? ' is-locked' : '');
-      div.draggable = true; div.dataset.id = id;
+      div.draggable = id !== 'frame' && id !== 'photo'; div.dataset.id = id;
       div.innerHTML = `<span class="layer-item__icon">${LAYER_ICON[type]}</span>`
         + `<span class="layer-item__name">${esc(layerLabel(f, id))}</span>`
         + `<span class="layer-item__type">${LAYER_TYPE[type]}</span>`
         + `<span class="layer-item__actions">`
-        + `<button type="button" data-vis title="${hidden ? 'إظهار الطبقة' : 'إخفاء الطبقة'}" aria-label="${hidden ? 'إظهار الطبقة' : 'إخفاء الطبقة'}" aria-pressed="${hidden}">${hidden ? '🚫' : '👁'}</button>`
-        + `<button type="button" data-lock title="${locked ? 'فتح الطبقة' : 'قفل الطبقة'}" aria-label="${locked ? 'فتح الطبقة' : 'قفل الطبقة'}" aria-pressed="${locked}">${locked ? '🔒' : '🔓'}</button>`
-        + `<button type="button" data-up title="للأعلى" aria-label="للأعلى">↑</button>`
-        + `<button type="button" data-down title="للأسفل" aria-label="للأسفل">↓</button>`
+        + `<button type="button" data-vis ${id === 'frame' ? 'disabled title="الفريم ثابت ويغطي مساحة التصميم" aria-label="الفريم ثابت ويغطي مساحة التصميم"' : `title="${hidden ? 'إظهار الطبقة' : 'إخفاء الطبقة'}" aria-label="${hidden ? 'إظهار الطبقة' : 'إخفاء الطبقة'}" aria-pressed="${hidden}"`}>${hidden ? '🚫' : '👁'}</button>`
+        + `<button type="button" data-lock ${id === 'frame' ? 'disabled' : ''} title="${locked ? 'فتح الطبقة' : 'قفل الطبقة'}" aria-label="${locked ? 'فتح الطبقة' : 'قفل الطبقة'}" aria-pressed="${locked}">${locked ? '🔒' : '🔓'}</button>`
+        + `<button type="button" data-up ${id === 'frame' || id === 'photo' ? 'disabled' : ''} title="للأعلى" aria-label="للأعلى">↑</button>`
+        + `<button type="button" data-down ${id === 'frame' || id === 'photo' ? 'disabled' : ''} title="للأسفل" aria-label="للأسفل">↓</button>`
         + `</span>`;
       div.addEventListener('click', e => { if (e.target.closest('button')) return; selectLayer(id); });
       div.querySelector('[data-vis]').addEventListener('click', () => toggleLayerHidden(id));
@@ -889,20 +890,24 @@
   function bindLayerDrag() {
     const list = $('layersList'); let drag = null;
     list.querySelectorAll('.layer-item').forEach(it => {
-      it.addEventListener('dragstart', () => { drag = it; it.classList.add('dragging'); });
+      it.addEventListener('dragstart', e => { if (it.dataset.id === 'frame' || it.dataset.id === 'photo') { e.preventDefault(); return; } drag = it; it.classList.add('dragging'); });
       it.addEventListener('dragend', () => { it.classList.remove('dragging'); drag = null; markDirty(); drawPreview(); });
       it.addEventListener('dragover', e => {
         e.preventDefault();
-        if (drag && drag !== it) { const kids = [...list.children]; if (kids.indexOf(it) > kids.indexOf(drag)) it.after(drag); else it.before(drag); }
+        if (drag && drag !== it && it.dataset.id !== 'frame' && it.dataset.id !== 'photo') { const kids = [...list.children]; if (kids.indexOf(it) > kids.indexOf(drag)) it.after(drag); else it.before(drag); }
       });
-      it.querySelector('[data-up]').addEventListener('click', () => { if (it.previousElementSibling) it.previousElementSibling.before(it); markDirty(); drawPreview(); });
-      it.querySelector('[data-down]').addEventListener('click', () => { if (it.nextElementSibling) it.nextElementSibling.after(it); markDirty(); drawPreview(); });
+      it.querySelector('[data-up]').addEventListener('click', () => { if (it.previousElementSibling && !['photo', 'frame'].includes(it.previousElementSibling.dataset.id)) { it.previousElementSibling.before(it); markDirty(); drawPreview(); } });
+      it.querySelector('[data-down]').addEventListener('click', () => { if (it.nextElementSibling && !['photo', 'frame'].includes(it.nextElementSibling.dataset.id)) { it.nextElementSibling.after(it); markDirty(); drawPreview(); } });
     });
   }
   function refreshLayers() { const f = collectForm(true); f.layerOrder = layerOrderFromDOM(); renderLayers(f); }
-  const layerOrderFromDOM = () => [...document.querySelectorAll('#layersList .layer-item')].map(x => x.dataset.id);
+  const layerOrderFromDOM = () => {
+    const order = [...document.querySelectorAll('#layersList .layer-item')].map(x => x.dataset.id).filter(id => id !== 'photo' && id !== 'frame');
+    return ['photo', 'frame', ...order];
+  };
 
   function toggleLayerHidden(id) {
+    if (id === 'frame') return;
     const i = hiddenLayers.indexOf(id);
     if (i >= 0) hiddenLayers.splice(i, 1); else hiddenLayers.push(id);
     markDirty();

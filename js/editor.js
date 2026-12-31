@@ -517,7 +517,10 @@ const Editor = (() => {
   }
 
   function getLayerOrder(){
-    if(frameConfig && Array.isArray(frameConfig.layerOrder) && frameConfig.layerOrder.length) return frameConfig.layerOrder;
+    if(frameConfig && Array.isArray(frameConfig.layerOrder) && frameConfig.layerOrder.length) {
+      const rest = frameConfig.layerOrder.filter(id => id !== 'photo' && id !== 'frame');
+      return ['photo', 'frame', ...rest];
+    }
     const keys = Object.keys(frameConfig?.text||{});
     return ['photo','frame', ...keys, ...Object.keys(frameConfig?.stickers||[]).map((_,i)=> frameConfig.stickers[i].id)];
   }
