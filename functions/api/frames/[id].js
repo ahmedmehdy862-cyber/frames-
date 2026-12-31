@@ -4,6 +4,7 @@
 import { json } from '../../_lib/http.js';
 import { first } from '../../_lib/db.js';
 import { toPublic } from '../../_lib/frames.js';
+import { publicUrl, siblingVariant } from '../../_lib/storage.js';
 
 export async function onRequestGet({ params, env }) {
   if (!env.DB) return json({ error: 'db_not_configured' }, 500);
@@ -13,5 +14,10 @@ export async function onRequestGet({ params, env }) {
     [params.id]
   );
   if (!row) return json({ frame: null }, 404);
-  return json({ frame: toPublic(row, env) });
+  const frame = toPublic(row, env);
+  if (!frame.thumb && row.image_path) {
+    const s = await siblingVariant(env, row.image_path, '-480');
+    if (s) frame.thumb = publicUrl(env, s);
+  }
+  return json({ frame });
 }

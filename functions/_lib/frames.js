@@ -21,6 +21,8 @@ export const toPublic = (r, env) => {
     visibility: r.visibility,
     image_path: r.image_path,
     image: r.image_url || resolve(env, r.image_path),
+    /* a small copy for the cards in the picker; empty means use `image` */
+    thumb: config.imageThumb ? resolve(env, String(config.imageThumb)) : '',
     config,
     sort_order: r.sort_order,
     updated_at: r.updated_at
@@ -57,6 +59,30 @@ export function validateFrame(f) {
   if (f.visibility === 'private' && String(f.id || '').length < 16) return 'weak_unlisted_id';
   if (!f.imagePath || String(f.imagePath).length > 300) return 'invalid_image';
   if (!f.image || String(f.image).length > 600) return 'invalid_image_url';
+  const config = f.config || {};
+  if (config.layers !== undefined && config.layers !== null) {
+    const layers = config.layers;
+    if (!Array.isArray(layers)) return 'bad_layer';
+    if (layers.length > 12) return 'too_many_layers';
+    const roles = ['art', 'photo', 'text'];
+    for (const l of layers) {
+      if (!l || typeof l !== 'object') return 'bad_layer';
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(String(l.id || ''))) return 'bad_layer';
+      if (!roles.includes(l.role)) return 'bad_layer';
+      for (const k of ['x', 'y', 'w', 'h']) {
+        const v = Number(l[k]);
+        if (!Number.isFinite(v)) return 'bad_layer';
+      }
+      if (Number(l.w) <= 0 || Number(l.h) <= 0) return 'bad_layer';
+      if (l.role === 'art' && (!l.asset || String(l.asset).length > 300)) return 'bad_layer';
+      if (l.role === 'text' && !/^[A-Za-z0-9_-]{1,40}$/.test(String(l.textKey || ''))) return 'bad_layer';
+    }
+    const photos = layers.filter(l => l.role === 'photo').length;
+    /* a frame with no photo hole has nowhere to put the visitor's photo, and
+       two holes is ambiguous: both are refused rather than guessed */
+    if (photos === 0) return 'no_photo_layer';
+    if (photos > 1) return 'two_photo_layers';
+  }
   const cfg = JSON.stringify(f.config || {});
   if (cfg.length > 200000) return 'config_too_large';
   const order = Number(f.sortOrder || 0);

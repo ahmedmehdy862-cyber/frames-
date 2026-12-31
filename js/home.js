@@ -20,6 +20,16 @@
     const img = heroImage();
     if (!path || !img) { fallback(); return; }
     const src = isAbsolute(path) ? path : '/' + path;
+    /* الموبايل بيعرض البلاطة في ~312px: نسخة 640 بتوفر أكتر من 100 كيلوبايت
+       من أكبر ملف في الصفحة، والصورة الكاملة بتفضل للشاشات الكبيرة والتحميل */
+    const small = value.url640 ? (isAbsolute(value.url640) ? value.url640 : '/' + value.url640) : '';
+    if (small) {
+      img.srcset = small + ' 640w, ' + src + ' 1080w';
+      img.sizes = '(max-width: 640px) 84vw, 468px';
+    } else {
+      img.removeAttribute('srcset');
+      img.removeAttribute('sizes');
+    }
     if (img.getAttribute('src') === src && img.complete && img.naturalWidth) return;
     const probe = new Image();
     probe.decoding = 'async';

@@ -8,6 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#101114">
   <link rel="icon" type="image/png" sizes="48x48" href="assets/brand/favicon-48.png">
+  <link rel="stylesheet" href="css/fonts.css?v=2.0.1">
+  <link rel="stylesheet" href="/fonts-uploaded.css">
   <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
   <link rel="stylesheet" href="css/admin.css?v=2.0.1">
 </head>
@@ -109,6 +111,15 @@
           <button id="btnHeroOpen" type="button" class="btn btn--ghost btn--sm btn--full">تغيير صورة الواجهة</button>
         </div>
 
+        <div class="font-box">
+          <div class="hero-box__head"><strong>مكتبة الخطوط</strong><span class="hero-box__tag">Fonts</span></div>
+          <p class="admin-hint">ارفع خط (woff2 أو ttf أو otf) فيبقى متاح في اختيار خط أي نص في أي إطار. woff2 أخف — الإطار بيفتح بنفس الخط عند الزائر، فالملف الأصغر أسرع للكل.</p>
+          <input type="file" id="fontFiles" class="input" multiple accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" aria-label="ملفات الخطوط">
+          <button type="button" id="btnFontUpload" class="btn btn--amber btn--sm btn--full">رفع الخط</button>
+          <div id="fontsList" class="fonts-list"></div>
+          <small id="fontsNote" class="admin-hint admin-hint--warn" hidden></small>
+        </div>
+
         <div id="framesList" class="admin-frames-list"></div>
         <p class="admin-hint">كل حفظ يُنشر فوراً: الإطارات العامة تظهر لكل الزوار، والخاصة تُفتح عبر رابطها السري فقط.</p>
       </aside>
@@ -158,6 +169,22 @@
             <label style="margin-top:12px">ألوان النصوص المتاحة للزائر (مفصولة بفاصلة)
               <input type="text" id="fColors" class="input" placeholder="#F4F0E8, #D9A441" dir="ltr">
             </label>
+            <div class="admin-grid4" style="margin-top:12px; grid-template-columns:1fr 1fr">
+              <label>الزائر يقدر يختار إيه في اللون؟
+                <select id="fColorPolicy" class="input">
+                  <option value="all">كل الألوان — عجلة ألوان كاملة</option>
+                  <option value="set">الألوان اللي فوق بس</option>
+                  <option value="fixed">لون واحد مقفول — زي ما هو في الإطار</option>
+                </select>
+              </label>
+              <label>حجم الخط عند الزائر
+                <select id="fTextSizePolicy" class="input">
+                  <option value="open">الزائر يقدر يكبّر ويصغّر</option>
+                  <option value="locked">مقفول على الحجم اللي حددته</option>
+                </select>
+              </label>
+            </div>
+            <small>الاختيارين دول بيحدّدوا اللي الزائر يشوفه في المحرر وفي روابط المشاركة.</small>
           </div>
 
           <div class="admin-card">
@@ -232,6 +259,21 @@
               <button type="button" id="btnAddSticker" class="btn btn--ghost btn--sm">+ ملصق / صورة إضافية</button>
             </div>
             <div id="stickersBox" style="margin-top:12px"></div>
+          </div>
+
+          <div class="admin-card">
+            <div class="row-between">
+              <h3 class="admin-card__title" style="margin:0">طبقات الإطار</h3>
+              <span class="badge badge--private" id="layersCountBadge" hidden></span>
+            </div>
+            <p class="admin-hint">ارفع ملف PSD فتُقرأ طبقاته، أو اختار كذا صورة فكل واحدة تبقى طبقة. حدّد بعدها أنهي طبقة هي <b>فتحة الصورة</b> (واحدة بس)، وأنهي طبقة <b>نص</b>، والباقي بيتعامل كرسم. الحد 12 طبقة.</p>
+            <p class="admin-hint admin-hint--warn">الطبقات بتطلع زي ما هي مسطحة: أنماط الدمج والتأثيرات (الظل، الإطار، اللمعة) مش بتفضل قابلة للتعديل جوه الإطار. راجع المعاينة قبل النشر.</p>
+            <div class="row-gap">
+              <input type="file" id="layerFiles" class="input" multiple accept=".psd,.psb,image/png,image/webp,image/jpeg">
+              <button type="button" id="btnImportLayers" class="btn btn--amber btn--sm">استيراد كطبقات</button>
+              <button type="button" id="btnClearLayers" class="btn btn--ghost btn--sm">مسح الطبقات</button>
+            </div>
+            <div id="layersMap" class="layers-map"></div>
           </div>
 
           <div class="admin-card">

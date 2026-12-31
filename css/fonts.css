@@ -207,3 +207,21 @@
   src: url('../assets/fonts/reemkufi-latin-700.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+2000-206F;
 }
+
+/* DG Bebo — خط بيبو. مجاني للاستخدام الشخصي والتجاري، تصميم حسام الدين أحمد.
+   الملفان بيغطّوا العربي واللاتيني، فمفيش unicode-range هنا. */
+@font-face {
+  font-family: 'DG Bebo';
+  font-style: normal;
+  font-weight: 100 400;
+  font-display: swap;
+  src: url('../assets/fonts/dg-bebo-thin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DG Bebo';
+  font-style: normal;
+  font-weight: 500 900;
+  font-display: swap;
+  src: url('../assets/fonts/dg-bebo-bold.woff2') format('woff2');
+}

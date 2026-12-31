@@ -115,6 +115,7 @@
     ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
     await loadFrames();
     await loadHero();
+    await loadFonts();
     switchTab('frames');
   }
 
@@ -287,6 +288,8 @@
      النموذج
      ====================================================== */
   function fillForm(f) {
+    frameLayers = Array.isArray(f.layers) ? JSON.parse(JSON.stringify(f.layers)) : [];
+    renderLayersMap();
     $('fName').value = f.name || '';
     $('fId').value = f.id || '';
     $('fW').value = f.canvasWidth || 2500;
@@ -297,6 +300,9 @@
     $('pW').value = f.photoArea ? f.photoArea.width : 500;
     $('pH').value = f.photoArea ? f.photoArea.height : 500;
     $('fColors').value = (f.textColors || []).join(', ');
+    photoAreaAuto = !!f.photoAreaAuto;
+    if ($('fColorPolicy')) $('fColorPolicy').value = ['all', 'set', 'fixed'].includes(f.colorPolicy) ? f.colorPolicy : 'all';
+    if ($('fTextSizePolicy')) $('fTextSizePolicy').value = ['open', 'locked'].includes(f.textSizePolicy) ? f.textSizePolicy : 'open';
     hiddenLayers = Array.isArray(f.layerHidden) ? [...f.layerHidden] : [];
     lockedLayers = Array.isArray(f.layerLocked) ? [...f.layerLocked] : [];
     selectedLayer = null;
@@ -358,6 +364,172 @@
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('تم نسخ الرابط', 'success'), () => prompt('انسخ الرابط:', t));
   }
 
+  /* نفس قايمة خطوط المحرر. الوزن جزء من القيمة لأن DG Bebo ليه ملفين بنفس الاسم. */
+  const FONT_CHOICES = [
+    ['Cairo', 'القاهرة', ''], ['Tajawal', 'تجوال', ''], ['Almarai', 'المراعي', ''],
+    ['Amiri', 'أميري (نسخ)', ''], ['Reem Kufi', 'ريم كوفي', ''], ['Poppins', 'Poppins', ''],
+    ['DG Bebo', 'DG Bebo Bold (بيبو عريض)', 'bold'], ['DG Bebo', 'DG Bebo Thin (بيبو رفيع)', 'normal']
+  ];
+  function fontOptions(cfg) {
+    const fam = cfg && cfg.fontFamily ? String(cfg.fontFamily) : 'Cairo';
+    const w = cfg && cfg.fontWeight === 'normal' ? 'normal' : 'bold';
+    return FONT_CHOICES.map(([value, label, weight]) => {
+      const sel = value === fam && (!weight || weight === w) ? ' selected' : '';
+      return '<option value="' + value + '|' + weight + '"' + sel + '>' + esc(label) + '</option>';
+    }).join('');
+  }
+
+  /* ---------- مكتبة الخطوط ----------
+     المدمجة (Cairo, DG Bebo, ...) جاية من css/fonts.css وثابتة.
+     المرفوعة بتتخزن في D1 + ملف في الريبو، وبتتضاف لنفس القايمة، فاختيار خط
+     الإطار بيبقى من نفس القائمة سواء الخط مدمج أو مرفوع. */
+  const FONT_BASE = FONT_CHOICES.map(c => c.slice());
+  let fontsLib = [];
+  let fontLimits = null;
+
+  function mergeFonts(fonts) {
+    fontsLib = Array.isArray(fonts) ? fonts : [];
+    FONT_CHOICES.length = 0;
+    FONT_BASE.forEach(c => FONT_CHOICES.push(c));
+    fontsLib.forEach(f => FONT_CHOICES.push([f.family, (f.name || f.family) + ' — مرفوع', '']));
+  }
+
+  /* الخط لازم يكون متحمّل عشان معاينة اللوحة ترسمه صح */
+  function ensureFontFace(f) {
+    if (!f || !f.family || !f.url) return;
+    const id = 'ff-' + (f.id || f.family);
+    if (document.getElementById(id)) return;
+    const st = document.createElement('style');
+    st.id = id;
+    st.textContent = "@font-face{font-family:'" + String(f.family).replace(/[^A-Za-z0-9 _-]/g, '') +
+      "';src:url('" + String(f.url).replace(/'/g, '') + "') format('" + String(f.format || 'woff2').replace(/[^a-z0-9]/gi, '') +
+      "');font-weight:100 900;font-style:normal;font-display:swap}";
+    document.head.appendChild(st);
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load('400 40px "' + f.family + '"').catch(() => {});
+    }
+  }
+
+  /* خط جديد يتضاف للقوايم المفتوحة على الشاشة من غير ما نعيد رسم الصفوف
+     (إعادة الرسم كانت هتضيّع أي تعديل لسه مش محفوظ) */
+  function addFontToSelects(f) {
+    if (!f || !f.family) return;
+    document.querySelectorAll('select[data-field="fontFamily"]').forEach(sel => {
+      const exists = [...sel.options].some(o => String(o.value).split('|')[0] === f.family);
+      if (exists) return;
+      const o = document.createElement('option');
+      o.value = f.family + '|';
+      o.textContent = (f.name || f.family) + ' — مرفوع';
+      o.style.fontFamily = f.family;
+      sel.appendChild(o);
+    });
+  }
+
+  const kb = (n) => (n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' م.ب' : Math.max(1, Math.round(n / 1024)) + ' ك.ب');
+
+  function renderFonts(data) {
+    const box = $('fontsList');
+    if (!box) return;
+    const list = (data && data.fonts) || fontsLib || [];
+    box.textContent = '';
+    if (!list.length) {
+      const p = document.createElement('p');
+      p.className = 'admin-hint';
+      p.textContent = 'مفيش خطوط مرفوعة بعد. ارفع ملف woff2 أو ttf أو otf، وبعدها هيظهر في اختيار خط أي نص.';
+      box.appendChild(p);
+      return;
+    }
+    list.forEach(f => {
+      const row = document.createElement('div');
+      row.className = 'font-row';
+      const name = document.createElement('div');
+      name.className = 'font-row__name';
+      name.style.fontFamily = f.family;
+      name.textContent = f.name || f.family;
+      const meta = document.createElement('small');
+      meta.className = 'font-row__meta';
+      const used = (f.in_use || []).length;
+      meta.textContent = (f.format || 'woff2') + ' · ' + kb(f.bytes || 0) + (used ? ' · مستخدم في ' + used + ' إطار' : '');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn--ghost btn--sm';
+      del.textContent = 'حذف';
+      del.disabled = used > 0;
+      del.title = used ? 'الخط مستخدم في إطار — غيّر خط الإطار الأول' : 'حذف الخط';
+      del.addEventListener('click', () => removeFont(f));
+      const left = document.createElement('div');
+      left.appendChild(name); left.appendChild(meta);
+      row.appendChild(left); row.appendChild(del);
+      box.appendChild(row);
+      ensureFontFace(f);
+    });
+  }
+
+  async function loadFonts() {
+    try {
+      const data = await Api.adminFonts();
+      fontLimits = data.limits || fontLimits;
+      mergeFonts(data.fonts);
+      renderFonts(data);
+      if (data.migrated === false) {
+        const note = $('fontsNote');
+        if (note) { note.hidden = false; note.textContent = 'جدول الخطوط مش موجود في قاعدة البيانات — شغّل schema-fonts.sql مرة واحدة.'; }
+      }
+      return data;
+    } catch (e) {
+      const note = $('fontsNote');
+      if (note) { note.hidden = false; note.textContent = 'تعذّر تحميل مكتبة الخطوط: ' + errText(e); }
+      return null;
+    }
+  }
+
+  async function onFontPick() {
+    const input = $('fontFiles');
+    if (!input || !input.files || !input.files.length) return;
+    const files = [...input.files];
+    input.value = '';
+    const btn = $('btnFontUpload');
+    if (btn) { btn.disabled = true; btn.textContent = 'بيرفع…'; }
+    let ok = 0;
+    for (const file of files) {
+      try {
+        const font = await Api.uploadFont(file);
+        ok++;
+        mergeFonts(fontsLib.concat([{ ...font, in_use: [] }]));
+        ensureFontFace(font);
+        addFontToSelects(font);
+        toast('اتضاف الخط: ' + (font.name || font.family), 'success');
+      } catch (e) {
+        toast('تعذّر رفع «' + file.name + '»: ' + fontErr(e), 'error', 7000);
+      }
+    }
+    if (btn) { btn.disabled = false; btn.textContent = 'رفع الخط'; }
+    if (ok) await loadFonts();
+  }
+
+  function fontErr(e) {
+    const m = (e && e.message) || '';
+    if (m === 'unsupported_type') return 'الصيغة مش مدعومة — woff2 أو woff أو ttf أو otf.';
+    if (m === 'payload_too_large') return 'الملف أكبر من الحد (' + kb((fontLimits && fontLimits.maxBytes) || 4194304) + '). حوّله woff2.';
+    if (m === 'not_a_font') return 'الملف مش خط حقيقي — اتأكد إنه ملف خط مش صورة متغيّر اسمها.';
+    if (m === 'empty_file') return 'الملف فارغ.';
+    return errText(e);
+  }
+
+  async function removeFont(f) {
+    if (!f || !f.id) return;
+    if ((f.in_use || []).length) { toast('الخط مستخدم — غيّر خط الإطار الأول.', 'error'); return; }
+    if (!confirm('حذف الخط «' + (f.name || f.family) + '»؟')) return;
+    try {
+      await Api.deleteFont(f.id);
+      toast('اتحذف الخط', 'info');
+      await loadFonts();
+    } catch (e) {
+      if (e && e.status === 409) toast('الخط مستخدم في إطار — مش هينفع يتحذف.', 'error');
+      else toast('تعذّر الحذف: ' + errText(e), 'error');
+    }
+  }
+
   /* ---------- النصوص ---------- */
   function renderTexts(textObj, locks) {
     const c = $('textsContainer'); c.textContent = '';
@@ -378,6 +550,10 @@
       <div class="admin-grid2">
         <label>قيمة ثابتة <small>اتركه فارغاً للسماح بالإدخال</small><input data-field="value" class="input" value="${v(cfg.value)}" maxlength="120"></label>
         <label>خيارات مفصولة بفاصلة<input data-field="options" class="input" value="${v((cfg.options || []).join(', '))}"></label>
+      </div>
+      <div class="admin-grid2">
+        <label>خط النص <small>الخط اللي الإطار بيفتح بيه</small><select data-field="fontFamily" class="input">${fontOptions(cfg)}</select></label>
+        <label>&nbsp;</label>
       </div>
       <div class="admin-grid4">
         <label>X <input data-field="x" type="number" class="input" value="${+cfg.x || 0}"></label>
@@ -652,6 +828,10 @@
       if (!k) return;
       const get = f => { const el = row.querySelector('[data-field="' + f + '"]'); return el ? el.value : ''; };
       const o = { x: +get('x') || 0, y: +get('y') || 0, fontSize: +get('fontSize') || 50, fontWeight: get('fontWeight'), color: get('color') || '#FFFFFF', align: get('align'), label: get('label'), placeholder: get('placeholder') };
+      /* اختيار الخط بيحمل الوزن معاه (DG Bebo Bold / Thin)، ولو مفيش وزن بنسيب اللي في القايمة */
+      const famRaw = String(get('fontFamily') || '');
+      const famParts = famRaw.split('|');
+      if (famParts[0]) { o.fontFamily = famParts[0]; if (famParts[1]) o.fontWeight = famParts[1]; }
       if (get('value')) o.value = get('value');
       const opts = get('options').split(',').map(s => s.trim()).filter(Boolean);
       if (opts.length) o.options = opts;
@@ -666,7 +846,7 @@
       stickers.push({ id: row.dataset.sid, name: get('name') || row.dataset.sid, imagePath: row.dataset.path || '', image: row.dataset.url || '', x: +get('x') || 0, y: +get('y') || 0, w: +get('w') || 200, h: +get('h') || 200 });
     });
     const colors = $('fColors').value.split(',').map(s => s.trim()).filter(s => /^#[0-9a-fA-F]{3,8}$/.test(s));
-    const base = { text, stickers };
+    const base = { text: deriveTextFromLayers(text), stickers };
     return {
       id: $('fId').value.trim().replace(/\s+/g, '-').toLowerCase(),
       name: $('fName').value.trim(),
@@ -675,14 +855,38 @@
       image: pending ? pending.url : current.image || '',
       canvasWidth: +$('fW').value || 2500,
       canvasHeight: +$('fH').value || 2500,
-      photoArea: { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 },
+      photoArea: derivedPhotoArea(),
+      photoAreaAuto: photoAreaAuto || undefined,
       textColors: colors.length ? colors : ['#FFFFFF'],
+      colorPolicy: $('fColorPolicy') ? $('fColorPolicy').value : 'all',
+      textSizePolicy: $('fTextSizePolicy') ? $('fTextSizePolicy').value : 'open',
       text: base.text, stickers: base.stickers, locks,
-      layerOrder: forLayers ? undefined : layerOrderFromDOM(),
+      layers: frameLayers.length ? frameLayers : undefined,
+      layerOrder: frameLayers.length ? frameLayers.map(l => l.id) : (forLayers ? undefined : layerOrderFromDOM()),
       layerHidden: [...hiddenLayers],
       layerLocked: [...lockedLayers],
       sortOrder: current.sortOrder || 0
     };
+  }
+
+  /* إطار بطبقات: فتحة الصورة هي طبقة role=photo، ومكان النص هو مركز طبقة role=text.
+     الأرقام اليدوية تفضل للحالة القديمة (إطار من غير طبقات) عشان ما نغيّرش سلوكها. */
+  function derivedPhotoArea() {
+    const pl = frameLayers.find(l => l.role === 'photo');
+    if (pl) return { x: Math.round(pl.x), y: Math.round(pl.y), width: Math.round(pl.w), height: Math.round(pl.h) };
+    return { x: +$('pX').value || 0, y: +$('pY').value || 0, width: +$('pW').value || 500, height: +$('pH').value || 500 };
+  }
+
+  function deriveTextFromLayers(text) {
+    const tl = frameLayers.find(l => l.role === 'text');
+    if (!tl) return text;
+    const key = tl.textKey || 'name';
+    const t = text[key] || (text[key] = { color: '#FFFFFF', align: 'center', label: 'الاسم', placeholder: 'أدخل اسمك' });
+    t.x = Math.round(tl.x + tl.w / 2);
+    t.y = Math.round(tl.y + tl.h / 2);
+    t.fontSize = Math.max(12, Math.round(tl.h * 0.45));
+    t.align = 'center';
+    return text;
   }
 
   function markDirty() { dirty = true; }
@@ -900,6 +1104,47 @@
     } finally { URL.revokeObjectURL(url); }
   }
 
+  /* فتحة الصورة = أكبر مساحة شفافة في التصميم نفسه، بشرط إنها ما تلمسش حدود
+     الصورة (الشفافية حوالين التصميم مش فتحة). كده الصورة ما تعدّيش على الزخرفة
+     لما المستطيل المحفوظ يبقى أكبر من الفتحة الحقيقية. */
+  async function derivePhotoArea(blob) {
+    try {
+      const url = URL.createObjectURL(blob);
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+      const k = Math.min(1, 320 / Math.max(im.naturalWidth, im.naturalHeight));
+      const w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(im, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const clear = (x, y) => data[(y * w + x) * 4 + 3] < 8;
+      const seen = new Uint8Array(w * h);
+      let best = null;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!clear(x, y) || seen[y * w + x]) continue;
+        const stack = [y * w + x]; seen[y * w + x] = 1;
+        let n = 0, x0 = x, x1 = x, y0 = y, y1 = y;
+        while (stack.length) {
+          const p = stack.pop(), px = p % w, py = (p - px) / w;
+          n++;
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          const nb = [py > 0 ? p - w : -1, py < h - 1 ? p + w : -1, px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1];
+          for (const q of nb) if (q >= 0 && !seen[q] && clear(q % w, (q - q % w) / w)) { seen[q] = 1; stack.push(q); }
+        }
+        const touches = x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1;
+        if (!touches && (!best || n > best.n)) best = { n, x0, y0, x1, y1 };
+      }
+      if (!best) return null;
+      const back = 1 / k;
+      return {
+        x: Math.round(best.x0 * back), y: Math.round(best.y0 * back),
+        width: Math.max(8, Math.round((best.x1 - best.x0 + 1) * back)),
+        height: Math.max(8, Math.round((best.y1 - best.y0 + 1) * back))
+      };
+    } catch (e) { return null; }
+  }
+
   async function onFrameImagePicked(e) {
     const file = e.target.files[0]; if (!file) return;
     try {
@@ -916,7 +1161,15 @@
       if (isDraft || !current.imagePath) { $('fW').value = prep.w; $('fH').value = prep.h; }
       if (prep.photoArea) {
         $('pX').value = prep.photoArea.x; $('pY').value = prep.photoArea.y; $('pW').value = prep.photoArea.width; $('pH').value = prep.photoArea.height;
+        photoAreaAuto = true;
         toast('تم ضبط منطقة الصورة من طبقة «' + (prep.photoName || '') + '».', 'success');
+      } else {
+        const hole = await derivePhotoArea(prep.blob);
+        if (hole) {
+          $('pX').value = hole.x; $('pY').value = hole.y; $('pW').value = hole.width; $('pH').value = hole.height;
+          photoAreaAuto = true;
+          toast('فتحة الصورة اتظبطت من المساحة الشفافة في التصميم — تقدر تعدّلها لو عايز.', 'success', 6000);
+        }
       }
       if (prep.note) toast(prep.note, 'info', 8000);
       markDirty(); updateImageInfo(); drawPreview();
@@ -952,10 +1205,16 @@
         f.imagePath = newPath;
         f.image = Api.imageUrl(newPath);
         f.fileId = Api.fileIdFor(newPath);
+        /* نسخة 480px لكروت قائمة الإطارات: الكارت ~150px والملف الكامل 1080px */
+        try {
+          const t = await shrinkToWebp(pending.blob, 480, 0.85);
+          f.imageThumb = await Api.uploadImage(t.blob, t.ext || 'webp');
+        } catch (e) { f.imageThumb = ''; }
       } else {
         f.imagePath = oldPath;
         f.image = (current && current.image) || oldPath;
         f.fileId = (current && current.fileId) || null;
+        f.imageThumb = (current && current.imageThumb) || '';
       }
       if (isDraft) await Api.insertFrame(f); else await Api.updateFrame(previous.id, f);
     } catch (err) {
@@ -963,9 +1222,10 @@
       toast('تعذّر الحفظ: ' + errText(err), 'error'); btn.disabled = false; return;
     }
     // تنظيف الملفات التي لم تعد مستخدمة
-    const keep = new Set([f.imagePath, ...f.stickers.map(s => s.imagePath)]);
+    const keep = new Set([f.imagePath, f.imageThumb, ...f.stickers.map(s => s.imagePath)]);
     const drop = new Set();
     if (newPath && oldPath && oldPath !== newPath) drop.add(oldPath);
+    if (previous.imageThumb && previous.imageThumb !== f.imageThumb) drop.add(previous.imageThumb);
     (previous.stickers || []).forEach(s => { if (s.imagePath && !keep.has(s.imagePath)) drop.add(s.imagePath); });
     sessionUploaded.forEach(p => { if (!keep.has(p)) drop.add(p); });
     sessionUploaded.clear();
@@ -1017,7 +1277,7 @@
     current = {
       id, name: 'إطار جديد', visibility: 'public', imagePath: '', image: '',
       canvasWidth: 2500, canvasHeight: 2500, photoArea: { x: 877, y: 881, width: 748, height: 748 },
-      textColors: ['#FFFFFF', '#FBAE42'],
+      textColors: ['#FFFFFF', '#FBAE42'], colorPolicy: 'all', textSizePolicy: 'open',
       text: { name: { x: 1250, y: 1873, fontSize: 72, fontWeight: 'bold', color: '#FFFFFF', align: 'center', label: 'الاسم', placeholder: 'أدخل اسمك' } },
       stickers: [], layerOrder: undefined, layerHidden: [], layerLocked: [], sortOrder: 0
     };
@@ -1191,6 +1451,210 @@
   }
 
   /* ======================================================
+     طبقات الإطار
+     كل طبقة أصل لوحدها، والدور بيقول للمحرر إيه هي.
+     ====================================================== */
+  let frameLayers = [];
+  let photoAreaAuto = false;   // الفتحة محسوبة من شفافية التصميم، مش مكتوبة بإيد
+
+  const LAYER_ROLES = [
+    { value: 'art', label: 'رسم' },
+    { value: 'photo', label: 'فتحة الصورة' },
+    { value: 'text', label: 'نص' }
+  ];
+
+  function layerIdFrom(name, taken) {
+    let base = String(name || 'layer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'layer';
+    let id = base, n = 1;
+    while (taken.has(id)) id = base + '-' + (++n);
+    return id;
+  }
+
+  async function blobToLayer(blob, name, box) {
+    const shrunk = await shrinkToWebp(blob);
+    const path = await Api.uploadImage(shrunk.blob, shrunk.ext || 'webp');
+    return {
+      id: layerIdFrom(name, new Set(frameLayers.map(l => l.id))),
+      name: String(name || 'طبقة').slice(0, 60),
+      asset: path,
+      role: 'art',
+      x: Math.round(box.x), y: Math.round(box.y),
+      w: Math.round(box.w), h: Math.round(box.h)
+    };
+  }
+
+  async function composeLayerPreview() {
+    const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
+    const art = frameLayers.filter(l => l.role === 'art' && l.asset);
+    if (!art.length) return null;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    for (const l of art) {
+      const img = await new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = Api.imageUrl(l.asset); });
+      if (img) ctx.drawImage(img, l.x, l.y, l.w, l.h);
+    }
+    const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.9));
+    if (!blob) return null;
+    return await Api.uploadImage(blob, 'webp');
+  }
+
+  let importingLayers = false;
+  async function importLayersFrom(files) {
+    const list = [...files];
+    if (!list.length) return;
+    /* ملف واحد بيتحوّل لعدة طبقات، واختيار الملف تاني أثناء الاستيراد بيكرّر الطبقات كلها */
+    if (importingLayers) return;
+    importingLayers = true;
+    if (frameLayers.length >= 12) { toast('الحد 12 طبقة. امسح طبقة الأول.', 'error'); return; }
+    const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
+    const btn = $('btnImportLayers'); btn.disabled = true;
+    try {
+      const isPsd = list.length === 1 && /\.(psd|psb)$/i.test(list[0].name);
+      if (isPsd) {
+        const out = await Importers.importLayers(list[0]);
+        const scale = Math.min(W / (out.width || W), H / (out.height || H), 1);
+        const room = Math.max(0, 12 - frameLayers.length);
+        const picked = out.layers.slice(0, room);
+        if (out.layers.length > room) toast('الملف فيه ' + out.layers.length + ' طبقة، هيتاخد ' + room + ' بس (حد 12).', 'info', 8000);
+        for (const leaf of picked) {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(leaf.w * scale));
+          c.height = Math.max(1, Math.round(leaf.h * scale));
+          c.getContext('2d').drawImage(leaf.canvas, 0, 0, c.width, c.height);
+          const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+          frameLayers.push(await blobToLayer(blob, leaf.name, {
+            x: leaf.x * scale, y: leaf.y * scale, w: leaf.w * scale, h: leaf.h * scale
+          }));
+        }
+      } else {
+        for (const file of list) {
+          if (frameLayers.length >= 12) { toast('الحد 12 طبقة.', 'info'); break; }
+          const prep = await prepareImage(file);
+          if (!prep) continue;
+          const k = Math.min(W / prep.w, H / prep.h, 1);
+          frameLayers.push(await blobToLayer(prep.blob, (file.name || 'طبقة').replace(/\.[^.]+$/, ''), {
+            x: (W - prep.w * k) / 2, y: (H - prep.h * k) / 2, w: prep.w * k, h: prep.h * k
+          }));
+        }
+      }
+      renderLayersMap();
+      markDirty(); drawPreview();
+      toast('اتضافت ' + frameLayers.length + ' طبقة. حدّد فتحة الصورة.', 'success', 6000);
+      try {
+        const flat = await composeLayerPreview();
+        if (flat) { current.imagePath = flat; current.image = Api.imageUrl(flat); }
+      } catch (e) { /* القائمة تقدر تستغنى عن الصورة المسطحة */ }
+    } catch (e) { toast(errText(e), 'error', 8000); }
+    finally { importingLayers = false; btn.disabled = false; $('layerFiles').value = ''; }
+  }
+
+  function renderLayersMap() {
+    const box = $('layersMap');
+    if (!box) return;
+    box.textContent = '';
+    const badge = $('layersCountBadge');
+    if (badge) { badge.textContent = frameLayers.length ? frameLayers.length + ' / 12' : ''; badge.hidden = !frameLayers.length; }
+    if (!frameLayers.length) {
+      const p = document.createElement('p');
+      p.className = 'admin-hint';
+      p.textContent = 'مفيش طبقات. الإطار ده بيتعامل كصورة واحدة مسطحة زي الأول.';
+      box.appendChild(p);
+      return;
+    }
+    const photos = frameLayers.filter(l => l.role === 'photo').length;
+    if (photos !== 1) {
+      const warn = document.createElement('p');
+      warn.className = 'admin-hint admin-hint--warn';
+      warn.textContent = photos === 0 ? 'لازم تحدد طبقة واحدة كفتحة صورة، وإلا الإطار مش هيتنشر.'
+                                      : 'فيه أكتر من فتحة صورة — سيب واحدة بس.';
+      box.appendChild(warn);
+    }
+    frameLayers.forEach((l, i) => {
+      const row = document.createElement('div');
+      row.className = 'layer-row';
+      row.dataset.lid = l.id;
+
+      const thumb = document.createElement('img');
+      thumb.className = 'layer-row__thumb';
+      thumb.src = l.asset ? Api.imageUrl(l.asset) : '';
+      thumb.alt = '';
+
+      const name = document.createElement('input');
+      name.className = 'input input--inline';
+      name.value = l.name;
+      name.maxLength = 60;
+      name.setAttribute('aria-label', 'اسم الطبقة');
+      name.addEventListener('input', () => { l.name = name.value; markDirty(); });
+
+      const role = document.createElement('select');
+      role.className = 'input';
+      role.setAttribute('aria-label', 'دور الطبقة');
+      LAYER_ROLES.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r.value; o.textContent = r.label;
+        if (r.value === l.role) o.selected = true;
+        role.appendChild(o);
+      });
+      role.addEventListener('change', () => {
+        l.role = role.value;
+        if (l.role === 'photo') {
+          /* فتحة واحدة بس: أي فتحة تانية بترجع رسم */
+          frameLayers.forEach(o => { if (o !== l && o.role === 'photo') o.role = 'art'; });
+        }
+        if (l.role === 'text' && !l.textKey) {
+          const keys = Object.keys(collectForm(true).text || {});
+          l.textKey = keys[0] || 'name';
+        }
+        renderLayersMap(); markDirty(); drawPreview();
+      });
+
+      const box4 = document.createElement('div');
+      box4.className = 'layer-row__box';
+      [['x', 'X'], ['y', 'Y'], ['w', 'عرض'], ['h', 'ارتفاع']].forEach(([k, lab]) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'layer-row__num';
+        wrap.textContent = lab;
+        const inp = document.createElement('input');
+        inp.type = 'number'; inp.className = 'input'; inp.value = Math.round(l[k]);
+        inp.addEventListener('input', () => { l[k] = +inp.value || 0; markDirty(); drawPreview(); });
+        wrap.appendChild(inp);
+        box4.appendChild(wrap);
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'layer-row__act';
+      const mk = (txt, fn, disabled) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn--ghost btn--sm'; b.textContent = txt; b.disabled = !!disabled;
+        b.addEventListener('click', fn); actions.appendChild(b);
+      };
+      mk('↑', () => { if (i > 0) { [frameLayers[i - 1], frameLayers[i]] = [frameLayers[i], frameLayers[i - 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === 0);
+      mk('↓', () => { if (i < frameLayers.length - 1) { [frameLayers[i + 1], frameLayers[i]] = [frameLayers[i], frameLayers[i + 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === frameLayers.length - 1);
+      mk('حذف', () => { frameLayers.splice(i, 1); renderLayersMap(); markDirty(); drawPreview(); });
+
+      let textKeySel = null;
+      if (l.role === 'text') {
+        textKeySel = document.createElement('select');
+        textKeySel.className = 'input';
+        textKeySel.setAttribute('aria-label', 'مفتاح النص');
+        const keys = Object.keys(collectForm(true).text || {});
+        (keys.length ? keys : ['name']).forEach(k => {
+          const o = document.createElement('option'); o.value = k; o.textContent = k;
+          if (k === l.textKey) o.selected = true;
+          textKeySel.appendChild(o);
+        });
+        textKeySel.addEventListener('change', () => { l.textKey = textKeySel.value; markDirty(); });
+      }
+
+      row.append(thumb, name, role);
+      if (textKeySel) row.appendChild(textKeySel);
+      row.append(box4, actions);
+      box.appendChild(row);
+    });
+  }
+
+  /* ======================================================
      روابط المشاركة
      ====================================================== */
   function fmtDate(iso) {
@@ -1355,9 +1819,16 @@
       if (prep.note) toast(prep.note, 'info', 8000);
       if (prep.size > 20 * 1024 * 1024) throw new Error('صورة الواجهة كبيرة جداً (الحد 20MB) — اختر صورة أصغر.');
       const path = await Api.uploadImage(prep.blob, prep.ext);
+      /* نسخة 640px للموبايل: البلاطة بتتعرض في ~312px هناك، فالصورة الكاملة
+         بتدفع أكتر من 100 كيلوبايت على الفاضي. الأصل بيفضل زي ما هو. */
+      let small = '';
+      try {
+        const s = await shrinkToWebp(prep.blob, 640, 0.82);
+        small = await Api.uploadImage(s.blob, s.ext || 'webp');
+      } catch (e) { small = ''; }
       const old = hero.image;
-      await Api.saveHero({ image: path, alt: 'إطار من FRAMEO' });
-      hero = { image: path, url: Api.imageUrl(path), alt: 'إطار من FRAMEO' };
+      await Api.saveHero({ image: path, image640: small, alt: 'إطار من FRAMEO' });
+      hero = { image: path, image640: small, url: Api.imageUrl(path), alt: 'إطار من FRAMEO' };
       if (old && old !== path) Api.removeImages([old]).catch(() => { });
       show('heroModal', false);
       renderHeroBox();
@@ -1409,6 +1880,11 @@
      ربط الأحداث
      ====================================================== */
   function bindStatic() {
+    /* تعديل الأرقام بإيد = فتحة يدوية، فما نرجّعهاش تلقائي للشفافية */
+    ['pX', 'pY', 'pW', 'pH'].forEach(id => {
+      const el = $(id);
+      if (el) el.addEventListener('input', () => { photoAreaAuto = false; });
+    });
     $('btnLogout').addEventListener('click', logout);
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('btnNewFrame').addEventListener('click', newFrame);
@@ -1475,8 +1951,17 @@
     $('btnSavePass').addEventListener('click', saveMyPassword);
     $('accountForm').addEventListener('submit', createAccount);
     if ($('btnCreateShare')) $('btnCreateShare').addEventListener('click', createShare);
+    if ($('btnImportLayers')) $('btnImportLayers').addEventListener('click', () => importLayersFrom($('layerFiles').files));
+    if ($('layerFiles')) $('layerFiles').addEventListener('change', e => { if (e.target.files && e.target.files.length) importLayersFrom(e.target.files); });
+    if ($('btnClearLayers')) $('btnClearLayers').addEventListener('click', () => {
+      if (!frameLayers.length) return;
+      if (!confirm('مسح كل طبقات الإطار؟ الصور المرفوعة بتفضل في الريبو لحد ما تحفظ.')) return;
+      frameLayers = []; renderLayersMap(); markDirty(); drawPreview();
+    });
     if ($('btnCopyShare')) $('btnCopyShare').addEventListener('click', () => copyText($('shareUrl').value));
     $('btnGenPass').addEventListener('click', () => { $('accPass').value = genPassword(); $('accPass').type = 'text'; });
+    if ($('btnFontUpload')) $('btnFontUpload').addEventListener('click', () => $('fontFiles').click());
+    if ($('fontFiles')) $('fontFiles').addEventListener('change', onFontPick);
     $('btnHeroOpen').addEventListener('click', openHero);
     $('heroFile').addEventListener('change', previewHeroPick);
     $('btnHeroSave').addEventListener('click', saveHeroImage);

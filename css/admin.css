@@ -277,3 +277,37 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .share-new p { margin: 0 0 8px; font-size: .9rem; color: var(--fx-muted); }
 .uses-log { display: grid; gap: 4px; font-size: .85rem; color: var(--fx-muted); padding: 6px 0; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; }
+
+/* ---------- طبقات الإطار ---------- */
+.layers-map { display: grid; gap: 8px; margin-top: 12px; }
+.layer-row { display: grid; grid-template-columns: 44px minmax(96px, 1fr) 134px auto auto auto; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--fx-line, #2E2F37); border-radius: 12px; background: var(--fx-surface-2, #23242B); }
+.layer-row__thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(#23242B 0% 25%, #191A1F 0% 50%) 0 / 12px 12px; }
+.layer-row__box { display: flex; gap: 4px; }
+.layer-row__num { display: flex; align-items: center; gap: 3px; font-size: .72rem; color: var(--fx-muted, #B9B4AA); white-space: nowrap; }
+.layer-row__num .input { width: 52px; padding: 5px 6px; font-size: .78rem; }
+.layer-row__act { display: flex; gap: 4px; }
+.layer-row__act .btn { padding: 4px 6px; font-size: .72rem; }
+@media (max-width: 980px) {
+  .layer-row { grid-template-columns: 44px minmax(90px, 1fr) 108px auto; }
+  .layer-row__box { grid-column: 1 / -1; }
+  .layer-row__act { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.admin-hint--warn { color: var(--fx-danger-text, #FF8E78); }
+
+/* ===== مكتبة الخطوط ===== */
+.font-box {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line, #e6e2da);
+  border-radius: 14px;
+  background: var(--panel, #fff);
+}
+.font-box .btn--full { width: 100%; margin-top: 8px; }
+.fonts-list { margin-top: 10px; display: grid; gap: 8px; }
+.font-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.03);
+}
+.font-row__name { font-size: 15px; line-height: 1.3; }
+.font-row__meta { display: block; color: #8a8578; font-size: 11px; }
+.font-row .btn { flex: 0 0 auto; }

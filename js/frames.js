@@ -102,9 +102,11 @@ const FramesManager = (() => {
       imgWrap.className = 'frame-card__img';
       const img = document.createElement('img');
       img.crossOrigin = 'anonymous';   // ضروري لتصدير الكانفس من صور على نطاق آخر
-      img.src = frame.image;
+      /* الكارت ~150px: بنحمّل نسخة مصغّرة بدل تصميم 1080px كامل */
+      img.src = frame.thumb || frame.image;
       img.alt = frame.name;
       img.loading = 'lazy';
+      img.decoding = 'async';
       imgWrap.appendChild(img);
 
       const label = document.createElement('div');

@@ -77,6 +77,7 @@ const Api = (() => {
         x: num(t.x, W / 2, -W, W * 2), y: num(t.y, H / 2, -H, H * 2),
         fontSize: num(t.fontSize, 48, 8, 600),
         fontWeight: t.fontWeight === 'normal' ? 'normal' : 'bold',
+        fontFamily: typeof t.fontFamily === 'string' && t.fontFamily ? t.fontFamily.slice(0, 40) : undefined,
         color: /^#[0-9a-fA-F]{3,8}$/.test(t.color || '') ? t.color : '#FFFFFF',
         align: ['left', 'right', 'center'].includes(t.align) ? t.align : 'center',
         label: String(t.label || k).slice(0, 80),
@@ -92,6 +93,9 @@ const Api = (() => {
       sortOrder: row.sort_order || 0,
       imagePath: row.image_path,
       image: row.image || imageUrl(row.image_path),
+      /* نسخة مصغّرة للكروت؛ فاضية = نستخدم الصورة الكاملة زي الأول */
+      imageThumb: typeof c.imageThumb === 'string' ? c.imageThumb.slice(0, 300) : '',
+      thumb: c.imageThumb ? imageUrl(c.imageThumb) : '',
       fileId: row.file_id || null,
       canvasWidth: W,
       canvasHeight: H,
@@ -101,6 +105,8 @@ const Api = (() => {
       },
       textColors: Array.isArray(c.textColors) && c.textColors.length
         ? c.textColors.filter(x => /^#[0-9a-fA-F]{3,8}$/.test(x)).slice(0, 12) : ['#FFFFFF'],
+      colorPolicy: ['all', 'set', 'fixed'].includes(c.colorPolicy) ? c.colorPolicy : undefined,
+      textSizePolicy: ['open', 'locked'].includes(c.textSizePolicy) ? c.textSizePolicy : undefined,
       text,
       stickers: Array.isArray(c.stickers) ? c.stickers.map(s => ({
         id: String(s.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40),
@@ -110,6 +116,25 @@ const Api = (() => {
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
         w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
       })).filter(s => s.id && s.image) : [],
+      layers: (function () {
+        const out = [];
+        const src = Array.isArray(c.layers) ? c.layers : [];
+        src.slice(0, 12).forEach(l => {
+          if (!l || typeof l !== 'object') return;
+          const id = String(l.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+          if (!id) return;
+          const role = ['art', 'photo', 'text'].includes(l.role) ? l.role : 'art';
+          out.push({
+            id, role,
+            name: String(l.name || id).slice(0, 60),
+            asset: l.asset ? String(l.asset).slice(0, 300) : '',
+            x: num(l.x, 0, -W, W * 2), y: num(l.y, 0, -H, H * 2),
+            w: num(l.w, W, 1, W * 2), h: num(l.h, H, 1, H * 2),
+            textKey: l.textKey ? String(l.textKey).slice(0, 40) : undefined
+          });
+        });
+        return out.length ? out : undefined;
+      })(),
       locks: (function () {
         const out = {};
         const src = c.locks && typeof c.locks === 'object' ? c.locks : {};
@@ -135,16 +160,21 @@ const Api = (() => {
       visibility: f.visibility,
       imagePath: f.imagePath,
       image: f.image,
+      imageThumb: f.imageThumb || '',
       fileId: f.fileId || null,
       sortOrder: f.sortOrder || 0,
       config: {
         canvasWidth: f.canvasWidth, canvasHeight: f.canvasHeight,
+        imageThumb: f.imageThumb || '',
         photoArea: f.photoArea, textColors: f.textColors, text: f.text,
+        colorPolicy: f.colorPolicy || 'all',
+        textSizePolicy: f.textSizePolicy || 'open',
         stickers: (f.stickers || []).map(s => ({ id: s.id, name: s.name, image: s.imagePath, x: s.x, y: s.y, w: s.w, h: s.h })),
         layerOrder: f.layerOrder,
         layerHidden: f.layerHidden || [],
         layerLocked: f.layerLocked || [],
-        locks: f.locks || {}
+        locks: f.locks || {},
+        layers: f.layers || undefined
       }
     };
   }
@@ -275,6 +305,55 @@ const Api = (() => {
     });
   }
 
+  /* ---------- الخطوط المرفوعة ---------- */
+  /* الخطوط المدمجة في css/fonts.css؛ اللي هنا هي اللي المستخدم رفعها بنفسه.
+     القايمة عامة (الزائر محتاجها عشان الإطار يفتح بخطه)، والرفع والمسح للإدارة. */
+  let fontLimits = null;
+  async function listFonts() {
+    const data = await req('/api/fonts', { timeout: PUBLIC_TIMEOUT });
+    fontLimits = data.limits || fontLimits;
+    return Array.isArray(data.fonts) ? data.fonts : [];
+  }
+  async function adminFonts() {
+    const data = await req('/api/admin/fonts', { timeout: 20000 });
+    if (data && data.limits) fontLimits = data.limits;
+    return { fonts: Array.isArray(data.fonts) ? data.fonts : [], limits: data.limits || null, migrated: data.migrated !== false };
+  }
+  async function uploadFont(file, name) {
+    if (!file || !file.size) throw new Error('empty_file');
+    if (!fontLimits) { try { await listFonts(); } catch (e) { /* الخادم بيرفض على أي حال */ } }
+    const ext = String(file.name || '').split('.').pop().toLowerCase();
+    const allowed = (fontLimits && fontLimits.allowed) || ['woff2', 'woff', 'ttf', 'otf'];
+    if (!allowed.includes(ext)) throw new Error('unsupported_type');
+    const max = (fontLimits && fontLimits.maxBytes) || 4 * 1024 * 1024;
+    if (file.size > max) throw new Error('payload_too_large');
+    const label = String(name || file.name.replace(/\.[^.]+$/, '')).slice(0, 60);
+    let data;
+    if (fontLimits && fontLimits.encoding === 'base64') {
+      data = await req('/api/admin/fonts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-font-ext': ext },
+        body: JSON.stringify({ data: await blobToBase64(file), name: label }),
+        timeout: 120000
+      });
+    } else {
+      data = await req('/api/admin/fonts', {
+        method: 'POST',
+        headers: { 'content-type': file.type || 'application/octet-stream', 'x-font-ext': ext, 'x-font-name': encodeURIComponent(label) },
+        body: file,
+        timeout: 120000
+      });
+    }
+    return data.font;
+  }
+  async function deleteFont(id) {
+    return req('/api/admin/fonts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id })
+    });
+  }
+
   /* ---------- إعدادات الموقع ---------- */
   async function getHero() {
     const data = await req('/api/settings/hero', { timeout: PUBLIC_TIMEOUT });
@@ -288,7 +367,11 @@ const Api = (() => {
     await req('/api/admin/hero', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ image: String(value.image || ''), alt: String(value.alt || '') })
+      body: JSON.stringify({
+        image: String(value.image || ''),
+        image640: String(value.image640 || ''),
+        alt: String(value.alt || '')
+      })
     });
   }
 
@@ -355,6 +438,7 @@ const Api = (() => {
     listAll, insertFrame, updateFrame, deleteFrame,
     uploadImage, copyImage, removeImages, capabilities,
     getHero, saveHero,
+    listFonts, adminFonts, uploadFont, deleteFont,
     listUsers, adminUsers, listCreatorRequests, decideCreatorRequest, changePassword,
     listShareLinks, createShareLink, shareLinkAction, shareLinkUses, approveFrame
   };

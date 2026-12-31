@@ -9,6 +9,17 @@ const MIME = {
   png: 'image/png', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg'
 };
 
+/* fonts a creator can upload for a frame. woff2 is the one to prefer: a full
+   Arabic ttf is 400KB-2MB, the same face as woff2 is usually under 200KB, and a
+   frame link has to carry it to every visitor who opens it. */
+const FONT_MIME = {
+  woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf'
+};
+/* the @font-face format() keyword for each extension */
+export const FONT_FORMAT = {
+  woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype'
+};
+
 export const driverName = (env) => String(env.STORAGE_DRIVER || 'github').toLowerCase();
 
 export function capabilities(env) {
@@ -47,6 +58,69 @@ export async function putImage(env, { bytes, ext, contentType }) {
   const out = await b2.uploadFile(env, { name: path, bytes, contentType: type });
   return { path, url: publicUrl(env, path), fileId: out.fileId };
 }
+
+export function fontCapabilities(env) {
+  const d = driverName(env);
+  return {
+    driver: d,
+    encoding: d === 'github' ? 'base64' : 'binary',
+    /* github commits the file into the repo, so keep it small enough that a
+       frame link stays quick; b2 has no such pressure */
+    maxBytes: d === 'github' ? 4 * 1024 * 1024 : 20 * 1024 * 1024,
+    allowed: Object.keys(FONT_MIME)
+  };
+}
+
+export async function putFont(env, { bytes, ext }) {
+  const e = String(ext || '').toLowerCase();
+  if (!FONT_MIME[e]) throw new Error('unsupported_type');
+  const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
+  const path = (driverName(env) === 'github' ? 'assets/uploads/' : 'fonts/') + id + '.' + e;
+  if (driverName(env) === 'github') {
+    const sha = await commitFile(env, path, bytes, 'frame font ' + path);
+    return { path, url: publicUrl(env, path), fileId: sha, format: FONT_FORMAT[e], contentType: FONT_MIME[e] };
+  }
+  const out = await b2.uploadFile(env, { name: path, bytes, contentType: FONT_MIME[e] });
+  return { path, url: publicUrl(env, path), fileId: out.fileId, format: FONT_FORMAT[e], contentType: FONT_MIME[e] };
+}
+
+export async function deleteFont(env, { path, fileId }) {
+  if (!path) return false;
+  if (driverName(env) === 'github') {
+    if (!path.startsWith('assets/uploads/')) return false;
+    await removeFile(env, path);
+    return true;
+  }
+  const id = fileId || (await b2.findFileId(env, path));
+  if (!id) return false;
+  await b2.deleteFile(env, { name: path, fileId: id });
+  return true;
+}
+
+/* Is there a smaller copy of this stored image next to it, e.g.
+   <uuid>-640.webp beside <uuid>.webp? Returns the path or ''. Cached at the edge
+   for five minutes so a list of frames does not hammer GitHub. */
+export async function siblingVariant(env, image, suffix) {
+  if (!image) return '';
+  const p = String(image);
+  if (/^(https?:|data:|\/)/.test(p)) return '';
+  const m = /^(.*)\.(webp|png|jpe?g)$/i.exec(p);
+  if (!m) return '';
+  const candidate = m[1] + suffix + '.' + m[2];
+  if (driverName(env) !== 'github' || !env.GITHUB_REPO) return '';
+  try {
+    const raw = 'https://raw.githubusercontent.com/' + env.GITHUB_REPO + '/' + (env.GITHUB_BRANCH || 'main') + '/' + candidate;
+    const res = await fetch(raw, {
+      method: 'HEAD',
+      headers: env.GITHUB_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_TOKEN } : {},
+      cf: { cacheTtl: 300, cacheEverything: true }
+    });
+    return res.ok ? candidate : '';
+  } catch (e) { return ''; }
+}
+
+export const isFontPath = (p) => /\.(woff2|woff|ttf|otf)$/i.test(String(p || ''));
+export const fontContentType = (p) => FONT_MIME[String(p || '').split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 export async function deleteImage(env, { path, fileId }) {
   if (!path) return false;
@@ -107,10 +181,12 @@ const toBase64 = (bytes) => {
 
 /* Moving a branch is a compare-and-swap: if another commit lands between reading the head and
    the ref update, GitHub answers 422 and this write is lost. One PSD import fires six uploads in
-   a row, so a lost write is the normal case, not the rare one.
-   GitHub is also upstream of us: a 5xx, a 429 or a dropped connection is a hiccup, not an answer.
-   All of those are retried; anything else (401, 403, 404) is a real answer and goes straight back
-   to the caller, so a bad token is never hidden behind retries. */
+   a row, so a lost write is the normal case, not the rare one. Retry the whole commit against
+   the new head instead of failing the upload. */
+/* GitHub is upstream of us: a 5xx, a 429, a dropped connection or a ref that moved
+   under a parallel write are all things to retry, not things to fail a save over.
+   Only these are retried; anything else (401, 403, 404) is a real answer and goes
+   straight back to the caller. */
 const RETRYABLE = /^github_(409|422|429|500|502|503|504)$/;
 const transient = (e) => {
   const m = String((e && e.message) || '');
@@ -134,19 +210,19 @@ async function withRetry(fn, attempts = 5) {
 async function commitTree(env, entry, message) {
   const branch = env.GITHUB_BRANCH || 'main';
   return withRetry(async () => {
-    const ref = await gh(env, '/git/ref/heads/' + branch);
-    const head = ref.object.sha;
-    const base = await gh(env, '/git/commits/' + head);
-    const tree = await gh(env, '/git/trees', {
-      method: 'POST',
-      body: JSON.stringify({ base_tree: base.tree.sha, tree: [entry] })
-    });
-    const commit = await gh(env, '/git/commits', {
-      method: 'POST',
-      body: JSON.stringify({ message, tree: tree.sha, parents: [head] })
-    });
-    await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
-    return commit.sha;
+      const ref = await gh(env, '/git/ref/heads/' + branch);
+      const head = ref.object.sha;
+      const base = await gh(env, '/git/commits/' + head);
+      const tree = await gh(env, '/git/trees', {
+        method: 'POST',
+        body: JSON.stringify({ base_tree: base.tree.sha, tree: [entry] })
+      });
+      const commit = await gh(env, '/git/commits', {
+        method: 'POST',
+        body: JSON.stringify({ message, tree: tree.sha, parents: [head] })
+      });
+      await gh(env, '/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
+      return commit.sha;
   });
 }
 

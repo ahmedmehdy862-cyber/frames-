@@ -6,7 +6,7 @@
    ======================================== */
 'use strict';
 
-const VERSION = 'frameo-v2.1.1';
+const VERSION = 'frameo-v2.2.0';
 const CORE = 'frameo-core-' + VERSION;
 const RUNTIME = 'frameo-runtime-' + VERSION;
 
@@ -23,11 +23,8 @@ const PRECACHE = [
   './css/responsive.css',
   './assets/fonts/cairo-arabic.woff2',
   './assets/fonts/cairo-latin.woff2',
-  './assets/fonts/poppins-latin-500.woff2',
-  './assets/fonts/poppins-latin-600.woff2',
-  './assets/fonts/poppins-latin-700.woff2',
-  './assets/fonts/poppins-latin-800.woff2',
-  './assets/fonts/poppins-latin-900.woff2',
+  './assets/fonts/dg-bebo-bold.woff2',
+  './assets/fonts/dg-bebo-thin.woff2',
   './js/config.js',
   './js/app.js',
   './js/home.js',
@@ -47,9 +44,8 @@ const PRECACHE = [
   './assets/brand/frameo-mark.png',
   './assets/brand/frameo-wordmark.png',
   './assets/brand/frameo-logo-alpha.png',
-  './assets/frames/codemakers.webp',
-  './assets/frames/midnight-gold.webp',
-  './assets/frames/midnight-gold.svg',
+  /* صور الإطارات مش جزء من هيكل الموقع: بتيجي من الـAPI وبتتكاش لوحدها.
+     كانت بتتحمّل كلها على كل تثبيت، وواحدة منها (codemakers) اتحذفت فبقت 404. */
   './config/frames.json'
 ];
 
