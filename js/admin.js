@@ -943,6 +943,7 @@
           ? 'ملصق — حرّك أو غيّر الحجم بدقة'
           : 'نص — اضبط موضع مركز النص بدقة';
     const showWH = kind === 'photo' || kind === 'sticker';
+    if ($('layerScaleTools')) $('layerScaleTools').hidden = !showWH;
     $('layerWLabel').hidden = !showWH;
     $('layerHLabel').hidden = !showWH;
     $('layerX').value = Math.round(b.x);
