@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/fonts.css?v=2.0.1">
   <link rel="stylesheet" href="/fonts-uploaded.css">
   <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
-  <link rel="stylesheet" href="css/admin.css?v=2.0.1">
+  <link rel="stylesheet" href="css/admin.css?v=2.0.2">
 </head>
 <body class="admin-body">
   <h1 class="sr-only">لوحة تحكم FRAMEO</h1>
@@ -269,7 +269,10 @@
               <button type="button" id="btnShowAllLayers" class="btn btn--ghost btn--sm">إظهار الكل</button>
               <button type="button" id="btnUnlockAllLayers" class="btn btn--ghost btn--sm">فتح الكل</button>
               <button type="button" id="btnAddSticker" class="btn btn--ghost btn--sm">+ ملصق / صورة إضافية</button>
+              <button type="button" id="btnImportStickerLayers" class="btn btn--amber btn--sm">استيراد PSD / TIFF / SVG كطبقات قابلة للتحريك</button>
+              <input type="file" id="stickerLayerFile" class="sr-only" accept=".psd,.psb,.tif,.tiff,.svg,image/svg+xml,image/tiff,image/vnd.adobe.photoshop" aria-label="اختيار ملف بطبقات قابلة للتحريك">
             </div>
+            <p class="admin-hint">كل عنصر محفوظ لوحده كصورة شفافة عالية الجودة أو كـ SVG، ويتحرك ويتغير حجمه في محرر الزائر. صيغة TIFF تستخرج الطبقات إذا كانت محفوظة داخله من Photoshop.</p>
             <div id="stickersBox" style="margin-top:12px"></div>
           </div>
 
@@ -278,7 +281,7 @@
               <h3 class="admin-card__title" style="margin:0">طبقات الإطار</h3>
               <span class="badge badge--private" id="layersCountBadge" hidden></span>
             </div>
-            <p class="admin-hint">ارفع ملف PSD فتُقرأ طبقاته، أو اختار كذا صورة فكل واحدة تبقى طبقة. حدّد بعدها أنهي طبقة هي <b>فتحة الصورة</b> (واحدة بس)، وأنهي طبقة <b>نص</b>، والباقي بيتعامل كرسم. الحد 12 طبقة.</p>
+            <p class="admin-hint">المسار ده لتركيب الإطار نفسه: ارفع PSD/PSB أو صور متعددة، وحدّد فتحة الصورة والنص والرسم. الطبقات هنا أجزاء ثابتة من الإطار. لو عايز كل طبقة تتحرك أثناء التصميم، استخدم «كطبقات قابلة للتحريك» بالأعلى.</p>
             <p class="admin-hint admin-hint--warn">الطبقات بتطلع زي ما هي مسطحة: أنماط الدمج والتأثيرات (الظل، الإطار، اللمعة) مش بتفضل قابلة للتعديل جوه الإطار. راجع المعاينة قبل النشر.</p>
             <div class="row-gap">
               <input type="file" id="layerFiles" class="input" multiple accept=".psd,.psb,image/png,image/webp,image/jpeg">
@@ -365,7 +368,17 @@
               <div class="table-wrap"><table class="acc-table"><thead><tr><th>المصدر</th><th>مشاهدات</th></tr></thead><tbody id="statsRefs"></tbody></table></div>
             </div>
           </div>
+          <section class="stats-frames" aria-labelledby="statsFramesHeading">
+            <h4 class="stats-h" id="statsFramesHeading">استخدام كل فريم</h4>
+            <p class="admin-hint">فتح المحرر، تنزيلات التصميم، والزوار اليوميون المجهولون لكل فريم.</p>
+            <div class="table-wrap"><table class="acc-table"><thead><tr><th>الفريم</th><th>فتح</th><th>تنزيل</th><th>زوار يوميون</th></tr></thead><tbody id="statsFrames"></tbody></table></div>
+          </section>
         </div>
+        <section class="stats-support" aria-labelledby="supportReportsHeading">
+          <h4 class="stats-h" id="supportReportsHeading">بلاغات الدعم</h4>
+          <p class="admin-hint">لو البريد مش متوصل، البلاغات تفضل محفوظة هنا. للتنبيه بالبريد: أضف سر <code>RESEND_API_KEY</code> وبريد مرسل موثّق في <code>SUPPORT_FROM</code> مع <code>OWNER_EMAIL</code>.</p>
+          <div id="supportReports" class="support-reports"><p class="admin-hint">جارٍ تحميل البلاغات…</p></div>
+        </section>
       </div>
     </div>
     <!-- تبويب الحسابات -->
@@ -444,9 +457,9 @@
   <script src="js/vendor/dompurify.min.js?v=2.0.1"></script>
   <script>if (!window.DOMPurify) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"><\/script>');</script>
   <script src="js/config.js?v=2.0.1"></script>
-  <script src="js/api.js?v=2.0.1"></script>
+  <script src="js/api.js?v=2.0.2"></script>
   <script src="js/app.js?v=2.0.1"></script>
-  <script src="js/importers.js?v=2.0.1"></script>
-  <script src="js/admin.js?v=2.0.1"></script>
+  <script src="js/importers.js?v=2.0.2"></script>
+  <script src="js/admin.js?v=2.0.2"></script>
 </body>
 </html>

@@ -15,5 +15,9 @@
     } catch (e) { /* العدّاد ما يعطّلش الصفحة أبداً */ }
   };
   const frameId = new URLSearchParams(location.search).get('frame');
-  addEventListener('load', () => send('view', frameId ? { frame: frameId, kind: 'frame_open' } : null), { once: true });
+  addEventListener('load', () => {
+    send('view', frameId ? { frame: frameId } : null);
+    if (frameId) send('frame_open', { frame: frameId });
+  }, { once: true });
+  window.FrameoAnalytics = { track: (kind, extra) => send(kind, extra || {}) };
 })();

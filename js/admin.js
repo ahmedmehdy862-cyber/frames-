@@ -20,6 +20,7 @@
   let me = null;                // ملف الحساب الحالي
   let frames = [];              // كل الإطارات (عامة + خاصة)
   let current = null;           // الإطار قيد التعديل (النسخة المحفوظة)
+  let layerBaseImage = null;
   let isDraft = false;          // إطار جديد لم يُحفظ بعد
   let filter = 'all';
   let searchQuery = '';
@@ -85,6 +86,7 @@
       b.classList.toggle('btn--amber', +b.dataset.days === statsDays);
       b.classList.toggle('btn--ghost', +b.dataset.days !== statsDays);
     });
+    await loadSupportReports();
     const body = $('statsBody'), empty = $('statsEmpty');
     let data = null;
     try {
@@ -111,7 +113,7 @@
     const t = data.totals || {};
     const cards = [
       ['زيارات', t.views],
-      ['زوّار', t.visitors],
+      ['زوّار يوميون', t.visitors],
       ['فتحوا إطار', t.frame_opens],
       ['نزّلوا التصميم', t.exports]
     ];
@@ -175,11 +177,39 @@
       if (!rows || !rows.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 3; td.textContent = '—'; tr.appendChild(td); tb.appendChild(tr);
+        td.colSpan = id === 'statsFrames' ? 4 : 3; td.textContent = '—'; tr.appendChild(td); tb.appendChild(tr);
       }
     };
     fillTable('statsPages', data.top_pages, r => [r.path, r.views, r.visitors]);
     fillTable('statsRefs', data.referrers, r => [r.referrer, r.views]);
+    fillTable('statsFrames', data.top_frames, r => [r.name || r.frame_id, r.opens, r.exports, r.daily_visitors]);
+  }
+
+  async function loadSupportReports() {
+    const box = $('supportReports');
+    if (!box) return;
+    try {
+      const response = await fetch('/api/admin/support', { credentials: 'same-origin', cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'تعذّر تحميل البلاغات');
+      box.textContent = '';
+      const reports = data.reports || [];
+      if (!reports.length) { const p = document.createElement('p'); p.className = 'admin-hint'; p.textContent = 'مفيش بلاغات دعم لحد دلوقتي.'; box.appendChild(p); return; }
+      reports.forEach(report => {
+        const article = document.createElement('article'); article.className = 'support-report';
+        const header = document.createElement('div'); header.className = 'support-report__head';
+        const time = document.createElement('time'); time.dateTime = report.created_at; time.textContent = new Date(report.created_at).toLocaleString('ar-EG');
+        const sent = document.createElement('span'); sent.className = 'support-report__mail'; sent.textContent = report.email_sent ? 'وصل بالبريد' : 'محفوظ في اللوحة';
+        header.append(time, sent);
+        const body = document.createElement('p'); body.textContent = report.message;
+        const meta = document.createElement('p'); meta.className = 'support-report__meta'; meta.textContent = [report.page, report.frame_id ? 'فريم: ' + report.frame_id : '', report.contact ? 'تواصل: ' + report.contact : ''].filter(Boolean).join(' · ');
+        article.append(header, body, meta);
+        if (report.screenshot_mime) { const a = document.createElement('a'); a.href = '/api/admin/support/' + encodeURIComponent(report.id); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'فتح لقطة الشاشة'; article.appendChild(a); }
+        box.appendChild(article);
+      });
+    } catch (error) {
+      box.textContent = ''; const p = document.createElement('p'); p.className = 'admin-hint'; p.textContent = 'تعذّر تحميل البلاغات الآن.'; box.appendChild(p);
+    }
   }
 
   /* ======================================================
@@ -357,6 +387,7 @@
 
   function clearSelection() {
     current = null; isDraft = false; pending = null; dirty = false;
+    layerBaseImage = null;
     $('frameForm').hidden = true; $('emptyState').hidden = false;
   }
 
@@ -395,6 +426,7 @@
     const f = frames.find(x => x.id === id);
     if (!f) { clearSelection(); return; }
     current = JSON.parse(JSON.stringify(f)); isDraft = false; pending = null; dirty = false;
+    layerBaseImage = { imagePath: current.imagePath || '', image: current.image || '' };
     $('emptyState').hidden = true; $('frameForm').hidden = false;
     fillForm(current); renderList(); drawPreview();
     loadShares();
@@ -742,6 +774,13 @@
         <label>العرض<input data-f="w" type="number" class="input" value="${+s.w || 200}"></label>
         <label>الارتفاع<input data-f="h" type="number" class="input" value="${+s.h || 200}"></label>
       </div>`;
+    const layerProps = document.createElement('div');
+    layerProps.className = 'admin-grid2 sticker-layer-props';
+    layerProps.innerHTML = `<label>الشفافية <input data-f="opacity" type="range" class="input" min="0" max="100" value="${Math.round((Number.isFinite(+s.opacity) ? +s.opacity : 1) * 100)}"></label>
+      <label>طريقة الدمج <select data-f="blendMode" class="input"><option value="source-over">عادي</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="difference">Difference</option><option value="soft-light">Soft light</option><option value="hard-light">Hard light</option><option value="color-dodge">Color dodge</option><option value="color-burn">Color burn</option><option value="exclusion">Exclusion</option></select></label>`;
+    d.appendChild(layerProps);
+    const blendSelect = d.querySelector('[data-f="blendMode"]');
+    if (blendSelect) blendSelect.value = ['source-over','multiply','screen','overlay','darken','lighten','difference','soft-light','hard-light','color-dodge','color-burn','exclusion'].includes(s.blendMode) ? s.blendMode : 'source-over';
     if (s.image) d.dataset.url = s.image;
     d.querySelector('[data-del]').addEventListener('click', () => {
       const li = document.querySelector('#layersList [data-id="' + s.id + '"]'); if (li) li.remove();
@@ -767,6 +806,7 @@
           d.querySelector('[data-f="w"]').value = Math.round(prep.w * k); d.querySelector('[data-f="h"]').value = Math.round(prep.h * k);
         }
         markDirty(); drawPreview();
+        refreshLayers();
         e.target.value = '';   // يسمح بإعادة اختيار الملف نفسه
       } catch (err) { st.textContent = 'فشل: ' + errText(err); toast(errText(err), 'error'); e.target.value = ''; }
     });
@@ -988,7 +1028,7 @@
     const stickers = [];
     document.querySelectorAll('#stickersBox [data-sid]').forEach(row => {
       const get = f => { const el = row.querySelector('[data-f="' + f + '"]'); return el ? el.value : ''; };
-      stickers.push({ id: row.dataset.sid, name: get('name') || row.dataset.sid, imagePath: row.dataset.path || '', image: row.dataset.url || '', x: +get('x') || 0, y: +get('y') || 0, w: +get('w') || 200, h: +get('h') || 200 });
+      stickers.push({ id: row.dataset.sid, name: get('name') || row.dataset.sid, imagePath: row.dataset.path || '', image: row.dataset.url || '', x: +get('x') || 0, y: +get('y') || 0, w: +get('w') || 200, h: +get('h') || 200, opacity: Math.max(0, Math.min(100, +get('opacity') || 0)) / 100, blendMode: get('blendMode') || 'source-over' });
     });
     const colors = $('fColors').value.split(',').map(s => s.trim()).filter(s => /^#[0-9a-fA-F]{3,8}$/.test(s));
     const base = { text: deriveTextFromLayers(text), stickers };
@@ -1073,7 +1113,7 @@
         else { ctx.save(); ctx.strokeStyle = '#999'; ctx.setLineDash([8, 6]); ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8); ctx.fillStyle = '#777'; ctx.font = '14px Cairo, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ارفع صورة الإطار', canvas.width / 2, canvas.height / 2); ctx.restore(); }
       } else if (f.stickers.some(s => s.id === id)) {
         const s = f.stickers.find(x => x.id === id); const im = loadImg(s.image);
-        if (im) ctx.drawImage(im, s.x * scale, s.y * scale, s.w * scale, s.h * scale);
+        if (im) { ctx.save(); ctx.globalAlpha = Number.isFinite(+s.opacity) ? +s.opacity : 1; ctx.globalCompositeOperation = s.blendMode || 'source-over'; ctx.drawImage(im, s.x * scale, s.y * scale, s.w * scale, s.h * scale); ctx.restore(); }
         else { ctx.save(); ctx.strokeStyle = '#2d8a4e'; ctx.strokeRect(s.x * scale, s.y * scale, s.w * scale, s.h * scale); ctx.restore(); }
       } else if (f.text[id]) {
         const t = f.text[id];
@@ -1429,6 +1469,7 @@
       stickers: [], layerOrder: undefined, layerHidden: [], layerLocked: [], sortOrder: 0
     };
     isDraft = true; pending = null; dirty = true;
+    layerBaseImage = null;
     $('emptyState').hidden = true; $('frameForm').hidden = false;
     fillForm(current); renderList(); drawPreview();
     loadShares();
@@ -1618,8 +1659,8 @@
   }
 
   async function blobToLayer(blob, name, box) {
-    const shrunk = await shrinkToWebp(blob);
-    const path = await Api.uploadImage(shrunk.blob, shrunk.ext || 'webp');
+    const ext = blob && blob.type === 'image/svg+xml' ? 'svg' : 'png';
+    const path = await uploadLayerAsset(blob, ext);
     return {
       id: layerIdFrom(name, new Set(frameLayers.map(l => l.id))),
       name: String(name || 'طبقة').slice(0, 60),
@@ -1628,6 +1669,59 @@
       x: Math.round(box.x), y: Math.round(box.y),
       w: Math.round(box.w), h: Math.round(box.h)
     };
+  }
+
+  async function uploadLayerAsset(blob, ext) {
+    const caps = await Api.capabilities();
+    if (blob.size <= caps.maxBytes) return Api.uploadImage(blob, ext);
+    if (ext === 'svg') throw new Error('payload_too_large');
+    const image = await createImageBitmap(blob);
+    try {
+      let scale = 1;
+      for (let attempt = 0; attempt < 7; attempt++) {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const compact = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.97));
+        if (compact && compact.size <= caps.maxBytes) return Api.uploadImage(compact, 'webp');
+        scale *= 0.88;
+      }
+    } finally { image.close(); }
+    throw new Error('payload_too_large');
+  }
+
+  async function importEditableLayers(file) {
+    if (!file) return;
+    const input = $('stickerLayerFile');
+    const button = $('btnImportStickerLayers');
+    if (button) { button.disabled = true; button.textContent = 'جارٍ استيراد الطبقات…'; }
+    try {
+      const out = await Importers.importLayers(file);
+      if (!out || !out.layers || !out.layers.length) return;
+      const W = +$('fW').value || 2500, H = +$('fH').value || 2500;
+      const scale = Math.min(W / (out.width || W), H / (out.height || H), 1);
+      const offX = (W - (out.width || W) * scale) / 2, offY = (H - (out.height || H) * scale) / 2;
+      const remaining = Math.max(0, 24 - document.querySelectorAll('#stickersBox [data-sid]').length);
+      if (!remaining) throw new Error('حد 24 طبقة ملصق. امسح طبقة قبل الإضافة.');
+      const leaves = out.layers.slice(0, remaining);
+      for (let i = 0; i < leaves.length; i++) {
+        const leaf = leaves[i];
+        let blob = leaf.blob;
+        if (!blob && leaf.canvas) blob = await new Promise(resolve => leaf.canvas.toBlob(resolve, 'image/png'));
+        if (!blob) continue;
+        const ext = leaf.ext || (blob.type === 'image/svg+xml' ? 'svg' : 'png');
+        const path = await uploadLayerAsset(blob, ext);
+        sessionUploaded.add(path);
+        const dims = { x: Math.round(offX + (leaf.x || 0) * scale), y: Math.round(offY + (leaf.y || 0) * scale), w: Math.max(1, Math.round((leaf.w || out.width) * scale)), h: Math.max(1, Math.round((leaf.h || out.height) * scale)) };
+        const sticker = { id: 'sticker_' + Date.now().toString(36).slice(-5) + '_' + i, name: String(leaf.name || ('طبقة ' + (i + 1))).slice(0, 60), imagePath: path, image: Api.imageUrl(path), opacity: Number.isFinite(+leaf.opacity) ? +leaf.opacity : 1, blendMode: leaf.blendMode || 'source-over', ...dims };
+        if (leaf.visible === false) hiddenLayers.push(sticker.id);
+        $('stickersBox').appendChild(createStickerRow(sticker));
+      }
+      refreshLayers(); markDirty(); drawPreview();
+      toast('اتضافت ' + leaves.length + ' طبقة مستقلة بجودتها الأصلية. حرّك كل طبقة من المعاينة أو من إعداداتها.', 'success', 7000);
+    } catch (error) { toast(errText(error), 'error', 8000); }
+    finally { if (button) { button.disabled = false; button.textContent = 'استيراد PSD / TIFF / SVG كطبقات قابلة للتحريك'; } if (input) input.value = ''; }
   }
 
   async function composeLayerPreview() {
@@ -1778,6 +1872,19 @@
       };
       mk('↑', () => { if (i > 0) { [frameLayers[i - 1], frameLayers[i]] = [frameLayers[i], frameLayers[i - 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === 0);
       mk('↓', () => { if (i < frameLayers.length - 1) { [frameLayers[i + 1], frameLayers[i]] = [frameLayers[i], frameLayers[i + 1]]; renderLayersMap(); markDirty(); drawPreview(); } }, i === frameLayers.length - 1);
+      if (l.role === 'art' && l.asset) mk('تحويل لملصق متحرك', async () => {
+        const sticker = { id: 'sticker_' + Date.now().toString(36).slice(-5), name: l.name || 'ملصق', imagePath: l.asset, image: Api.imageUrl(l.asset), x: l.x, y: l.y, w: l.w, h: l.h };
+        frameLayers.splice(i, 1);
+        $('stickersBox').appendChild(createStickerRow(sticker));
+        renderLayersMap();
+        try {
+          const flat = await composeLayerPreview();
+          if (flat) { current.imagePath = flat; current.image = Api.imageUrl(flat); }
+          else if (layerBaseImage) { current.imagePath = layerBaseImage.imagePath; current.image = layerBaseImage.image; }
+        } catch (_) { /* the old preview remains usable */ }
+        refreshLayers(); markDirty(); drawPreview();
+        toast('الطبقة بقت ملصق قابل للتحريك وتغيير الحجم.', 'success');
+      });
       mk('حذف', () => { frameLayers.splice(i, 1); renderLayersMap(); markDirty(); drawPreview(); });
 
       let textKeySel = null;
@@ -2064,6 +2171,8 @@
       $('stickersBox').appendChild(createStickerRow(s));
       refreshLayers(); markDirty(); drawPreview();
     });
+    $('btnImportStickerLayers').addEventListener('click', () => $('stickerLayerFile').click());
+    $('stickerLayerFile').addEventListener('change', e => importEditableLayers(e.target.files && e.target.files[0]));
     $('btnResetLayers').addEventListener('click', () => { const f = collectForm(true); renderLayers(f); markDirty(); drawPreview(); toast('تمت إعادة ضبط الترتيب', 'info'); });
     $('btnShowAllLayers').addEventListener('click', () => { hiddenLayers = []; markDirty(); renderLayers(collectForm()); drawPreview(); });
     $('btnUnlockAllLayers').addEventListener('click', () => { lockedLayers = []; markDirty(); renderLayers(collectForm()); renderInspector(); });

@@ -118,7 +118,9 @@ const Api = (() => {
         imagePath: s.image || '',
         image: s.imageUrl || imageUrl(s.image),
         x: num(s.x, 0, -W, W * 2), y: num(s.y, 0, -H, H * 2),
-        w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2)
+        w: num(s.w, 200, 5, W * 2), h: num(s.h, 200, 5, H * 2),
+        opacity: num(s.opacity, 1, 0, 1),
+        blendMode: ['source-over','multiply','screen','overlay','darken','lighten','difference','soft-light','hard-light','color-dodge','color-burn','exclusion'].includes(s.blendMode) ? s.blendMode : 'source-over'
       })).filter(s => s.id && s.image) : [],
       layers: (function () {
         const out = [];

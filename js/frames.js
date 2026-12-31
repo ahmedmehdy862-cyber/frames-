@@ -81,6 +81,12 @@ const FramesManager = (() => {
   function renderFrameCards(container, onSelect, opts = {}) {
     if (!container) return;
     container.innerHTML = '';
+    let savedView = 'grid';
+    try { savedView = localStorage.getItem('frameoFrameView') === 'wide' ? 'wide' : 'grid'; } catch (_) { }
+    container.dataset.view = savedView;
+    document.querySelectorAll('#frameViewSwitch [data-frame-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.frameView === savedView));
+    });
     const list = getVisibleFrames();
     if (!list.length) {
       const p = document.createElement('p');
@@ -139,6 +145,21 @@ const FramesManager = (() => {
     });
   }
 
+  function bindFrameViewSwitch() {
+    const controls = document.getElementById('frameViewSwitch');
+    const grid = document.getElementById('framesGrid');
+    if (!controls || !grid || controls.dataset.bound) return;
+    controls.dataset.bound = 'true';
+    controls.addEventListener('click', event => {
+      const button = event.target.closest('[data-frame-view]');
+      if (!button) return;
+      const view = button.dataset.frameView === 'wide' ? 'wide' : 'grid';
+      grid.dataset.view = view;
+      controls.querySelectorAll('[data-frame-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      try { localStorage.setItem('frameoFrameView', view); } catch (_) { }
+    });
+  }
+
   function markActive(container, id) {
     if (!container) return;
     container.querySelectorAll('.frame-card').forEach(c => {
@@ -152,6 +173,7 @@ const FramesManager = (() => {
 
   return {
     loadFrames, renderFrameCards, markActive,
+    bindFrameViewSwitch,
     getAll, getAllVisible, getVisibleFrames, getFrameById,
     getSelectedFrame, wasPrivateDenied, useSharedFrame
   };

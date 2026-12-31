@@ -16,10 +16,11 @@
   <meta name="apple-mobile-web-app-title" content="FRAMEO">
   <link rel="stylesheet" href="css/fonts.css?v=2.0.1">
   <link rel="stylesheet" href="css/style.css?v=2.0.1">
-  <link rel="stylesheet" href="css/editor.css?v=2.0.1">
+  <link rel="stylesheet" href="css/editor.css?v=2.0.2">
   <link rel="stylesheet" href="css/responsive.css?v=2.0.1">
   <link rel="stylesheet" href="/fonts-uploaded.css">
   <link rel="stylesheet" href="css/frameo.css?v=2.0.1">
+  <link rel="stylesheet" href="css/buddy.css?v=1">
 </head>
 <body class="editor-body">
   <!-- Header -->
@@ -110,6 +111,11 @@
             </h2>
           </div>
           <div class="sidebar__body">
+            <div class="frame-view-switch" id="frameViewSwitch" role="group" aria-label="طريقة عرض الفريمات">
+              <span>طريقة العرض</span>
+              <button type="button" data-frame-view="grid" aria-pressed="true">شبكة</button>
+              <button type="button" data-frame-view="wide" aria-pressed="false">بطاقات واسعة</button>
+            </div>
             <div class="frames-grid" id="framesGrid"></div>
           </div>
         </div>
@@ -223,15 +229,23 @@
   </div>
 
   <div class="toast-wrap" id="toastContainer" aria-live="polite"></div>
+  <aside id="frameoBuddy" class="frameo-buddy" aria-live="polite" aria-atomic="true" hidden>
+    <button type="button" class="frameo-buddy__face" aria-label="إظهار رسالة فريمو">
+      <svg viewBox="0 0 68 68" role="img" aria-label="شخصية فريمو"><circle cx="34" cy="34" r="32" fill="#f8c96d"/><path d="M11 27c2-17 42-23 48 1-7-6-12-7-19-5-11 4-18 2-29 4Z" fill="#503067"/><ellipse cx="25" cy="34" rx="3" ry="4" fill="#2c2032"/><ellipse cx="43" cy="34" rx="3" ry="4" fill="#2c2032"/><path d="M26 45c5 6 12 6 17 0" fill="none" stroke="#793d46" stroke-width="3" stroke-linecap="round"/><path d="m34 3 3 8-7 0Z" fill="#ff9f43"/></svg>
+    </button>
+    <div class="frameo-buddy__bubble"><p id="frameoBuddyText"></p><div class="frameo-buddy__actions"><button type="button" id="frameoBuddyVoice" aria-pressed="false">🔊 اسمعني</button><button type="button" id="frameoBuddyClose" aria-label="إخفاء الرسالة">إخفاء</button></div></div>
+  </aside>
 
   <script src="js/vendor/fabric.min.js?v=2.0.1"></script>
   <script>if (!window.fabric) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"><\/script>');</script>
-  <script src="js/beacon.js?v=2.0.1" defer></script>
+  <script src="js/beacon.js?v=2.0.2" defer></script>
   <script src="js/config.js?v=2.0.1"></script>
-  <script src="js/api.js?v=2.0.1"></script>
+  <script src="js/api.js?v=2.0.2"></script>
   <script src="js/app.js?v=2.0.1"></script>
-  <script src="js/frames.js?v=2.0.1"></script>
-  <script src="js/editor.js?v=2.0.1"></script>
-  <script src="js/export.js?v=2.0.1"></script>
+  <script src="js/frames.js?v=2.0.2"></script>
+  <script src="js/buddy.js?v=1"></script>
+  <script src="js/editor.js?v=2.0.2"></script>
+  <script src="js/export.js?v=2.0.2"></script>
+  <script src="js/support.js?v=1" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* ========================================
-   FRAMEO — استيراد الملفات ذات الطبقات (PSD / PSB / TIFF)
+   FRAMEO — استيراد الملفات ذات الطبقات (PSD / PSB / TIFF / SVG)
    المتصفح لا يفتح هذه الصيغ، فنحوّلها داخل متصفح الأدمن إلى PNG ثم يُرفع الـ PNG فقط
    (التخزين والصلاحيات لم تتغيّر). المكتبات تُحمَّل عند الحاجة فقط:
      PSD/PSB ← ag-psd  (RGB أو Grayscale أو Indexed بدقة 8/16/32-bit؛ لا يدعم CMYK ولا Lab)
@@ -398,30 +398,72 @@ const Importers = (() => {
   async function importLayers(file) {
     if (!file) fail('لم يتم اختيار ملف.');
     if (file.size > MAX_SRC) fail('حجم الملف أكبر من 500MB. صغّر الملف أو صدّر نسخة PSD أخف ثم أعد المحاولة.');
+    const ext = String(file.name || '').split('.').pop().toLowerCase();
+    if (ext === 'svg' || file.type === 'image/svg+xml') {
+      const clean = window.DOMPurify ? DOMPurify.sanitize(await file.text(), { USE_PROFILES: { svg: true, svgFilters: true } }) : await file.text();
+      const doc = new DOMParser().parseFromString(clean, 'image/svg+xml');
+      const root = doc.documentElement;
+      if (!root || root.nodeName.toLowerCase() !== 'svg' || doc.querySelector('parsererror')) fail('ملف SVG غير صالح.');
+      const viewBox = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+      const num = value => { const m = /[-+]?\d*\.?\d+(?:e[-+]?\d+)?/i.exec(String(value || '')); return m ? +m[0] : 0; };
+      const width = viewBox.length === 4 && viewBox[2] > 0 ? viewBox[2] : num(root.getAttribute('width')) || 1000;
+      const height = viewBox.length === 4 && viewBox[3] > 0 ? viewBox[3] : num(root.getAttribute('height')) || 1000;
+      if (width * height > MAX_PIXELS) fail('أبعاد ملف SVG كبيرة جداً.');
+      const excluded = new Set(['defs','title','desc','metadata','namedview','script','foreignobject']);
+      const nodes = [...root.children].filter(node => !excluded.has(node.localName.toLowerCase()));
+      if (!nodes.length) fail('ملف SVG ده مفيهوش عناصر رسم قابلة للاستيراد.');
+      const shared = [...root.children].filter(node => ['defs','style'].includes(node.localName.toLowerCase()));
+      const layers = nodes.map((node, i) => {
+        const svg = root.cloneNode(false);
+        shared.forEach(item => svg.appendChild(item.cloneNode(true)));
+        const artwork = node.cloneNode(true);
+        const nodeOpacity = Number(node.getAttribute('opacity'));
+        const style = artwork.getAttribute('style') || '';
+        const blend = /mix-blend-mode\s*:\s*([a-z-]+)/i.exec(style);
+        artwork.removeAttribute('opacity');
+        if (style) artwork.setAttribute('style', style.replace(/(?:^|;)\s*opacity\s*:\s*[^;]+/i, '').replace(/^\s*;|;\s*$/g, ''));
+        svg.appendChild(artwork);
+        const safe = window.DOMPurify ? DOMPurify.sanitize(new XMLSerializer().serializeToString(svg), { USE_PROFILES: { svg: true, svgFilters: true } }) : new XMLSerializer().serializeToString(svg);
+        const name = node.getAttribute('inkscape:label') || node.getAttribute('aria-label') || node.getAttribute('id') || ('SVG layer ' + (i + 1));
+        return { name: name.slice(0, 60), blob: new Blob([safe], { type: 'image/svg+xml' }), ext: 'svg', x: 0, y: 0, w: width, h: height,
+          opacity: Number.isFinite(nodeOpacity) ? Math.max(0, Math.min(1, nodeOpacity)) : 1, blendMode: blend ? (BLEND[blend[1].replace(/-/g, ' ')] || blend[1]) : 'source-over', visible: true };
+      });
+      return { width, height, layers };
+    }
     const buf = await file.arrayBuffer();
     const kind = sniff(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)));
-    const isPsd = kind === 'psd' || kind === 'psb';
-    if (!isPsd) fail('استيراد الطبقات بيدعم PSD/PSB. للـTIFF ارفع الطبقات كصور، أو صدّر PSD.');
     beginBusy('جارٍ قراءة الطبقات…');
     try {
-      await ensure('psd');
-      const root = window.agPsd.readPsd(buf, { skipThumbnail: true });
+      let root = null;
+      if (kind === 'tiff') {
+        await ensure('tiff');
+        const pages = window.UTIF.decode(buf) || [];
+        const embedded = pages.reduce((found, page) => found || embeddedPsd(page), null);
+        if (!embedded) fail('ملف TIFF ده مفيهوش طبقات Photoshop محفوظة داخله. احفظه من Photoshop مع بيانات ImageSourceData أو استخدم PSD.');
+        root = await parsePsd(embedded);
+      } else if (kind === 'psd' || kind === 'psb') {
+        await ensure('psd');
+        root = await parsePsd(buf);
+      } else fail('الصيغة غير مدعومة. اختار PSD أو PSB أو TIFF بطبقات أو SVG.');
       if (!root || !root.children) fail('لم أجد طبقات داخل الملف.');
       const W = root.width || (root.canvas && root.canvas.width) || 0;
       const H = root.height || (root.canvas && root.canvas.height) || 0;
       const leaves = [];
-      (function walk(nodes) {
+      (function walk(nodes, inheritedVisible, inheritedOpacity) {
         (nodes || []).forEach(n => {
-          if (n.children && n.children.length) { walk(n.children); return; }
+          const visible = inheritedVisible && !n.hidden;
+          const opacity = inheritedOpacity * opac(n.opacity);
+          if (n.children && n.children.length) { walk(n.children, visible, opacity); return; }
           if (!n.canvas) return;
-          if (n.hidden) return;
           const b = bounds(n);
           if (!(b.width > 0) || !(b.height > 0)) return;
-          leaves.push({ name: String(n.name || 'طبقة'), canvas: n.canvas, x: b.x, y: b.y, w: b.width, h: b.height });
+          const source = n.mask && !n.mask.disabled && n.mask.canvas ? applyMask(n, n.canvas) : n.canvas;
+          leaves.push({ name: String(n.name || 'طبقة'), canvas: source, x: b.x, y: b.y, w: b.width, h: b.height,
+            visible, opacity: Math.max(0, Math.min(1, opacity)), blendMode: BLEND[n.blendMode] || 'source-over' });
         });
-      })(root.children);
-      if (!leaves.length) fail('كل الطبقات مخفية أو فاضية — أظهر الطبقات اللي عايزها ثم أعد المحاولة.');
-      return { width: W, height: H, layers: leaves };
+      })(root.children, true, 1);
+      if (!leaves.length) fail('ملف التصميم مفيهوش طبقات قابلة للاستيراد.');
+      return { width: W, height: H, layers: leaves.map(l => ({ ...l, ext: 'png' })) };
     } finally { endBusy(); }
   }
 

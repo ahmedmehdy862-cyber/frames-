@@ -330,6 +330,14 @@ input[type="file"]::file-selector-button { margin-inline-end: 12px; padding: 6px
 .stat-bar i { display: block; width: 100%; max-width: 34px; border-radius: 5px 5px 0 0; background: var(--fx-brand); opacity: .85; }
 .stat-bar small { color: var(--fx-muted); font-size: .62rem; }
 .stats-h { font-size: .95rem; margin: 0 0 8px; }
+.stats-frames,.stats-support { margin-top:24px; }
+.support-reports { display:grid; gap:10px; }
+.support-report { padding:12px 14px; border:1px solid var(--fx-line); border-radius:12px; background:var(--fx-surface); }
+.support-report__head { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--fx-muted); font-size:.8rem; }
+.support-report p { margin:9px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.support-report__meta { color:var(--fx-muted); font-size:.82rem; }
+.support-report__mail { color:var(--fx-brand); }
+.support-report a { display:inline-block; margin-top:4px; }
 
 /* ===== سياسة الخط ===== */
 .fonts-policy { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.03); }

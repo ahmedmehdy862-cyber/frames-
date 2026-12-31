@@ -15,29 +15,32 @@ export async function onRequestGet({ request, env }) {
   const q = async (sql, params) => { try { return await all(env, sql, params); } catch (e) { return []; } };
 
   const totals = await q(
-    `select count(*) as views,
-            count(distinct visitor) as visitors,
+    `select sum(case when kind = 'view' then 1 else 0 end) as views,
+            count(distinct case when kind = 'view' then visitor end) as visitors,
             sum(case when kind = 'frame_open' then 1 else 0 end) as frame_opens,
             sum(case when kind = 'export' then 1 else 0 end) as exports
        from page_events where ts >= ?`, [since]);
 
   const byDay = await q(
     `select substr(ts, 1, 10) as day, count(*) as views, count(distinct visitor) as visitors
-       from page_events where ts >= ? group by day order by day asc`, [since]);
+       from page_events where ts >= ? and kind = 'view' group by day order by day asc`, [since]);
 
   const topPages = await q(
     `select path, count(*) as views, count(distinct visitor) as visitors
-       from page_events where ts >= ? group by path order by views desc limit 10`, [since]);
+       from page_events where ts >= ? and kind = 'view' group by path order by views desc limit 10`, [since]);
 
   const referrers = await q(
     `select case when referrer = '' or referrer is null then '(مباشر)' else referrer end as referrer,
             count(*) as views
-       from page_events where ts >= ? group by referrer order by views desc limit 10`, [since]);
+       from page_events where ts >= ? and kind = 'view' group by referrer order by views desc limit 10`, [since]);
 
   const topFrames = await q(
-    `select frame_id, count(*) as opens from page_events
-      where ts >= ? and kind = 'frame_open' and frame_id is not null
-      group by frame_id order by opens desc limit 10`, [since]);
+    `select f.id as frame_id, f.name,
+            sum(case when e.kind = 'frame_open' then 1 else 0 end) as opens,
+            sum(case when e.kind = 'export' then 1 else 0 end) as exports,
+            count(distinct case when e.kind = 'frame_open' then e.visitor end) as daily_visitors
+       from frames f left join page_events e on e.frame_id = f.id and e.ts >= ? and e.kind in ('frame_open','export')
+      group by f.id order by opens desc, exports desc, f.name asc limit 100`, [since]);
 
   const t = (totals[0] || {});
   const views = Number(t.views || 0);
@@ -55,7 +58,7 @@ export async function onRequestGet({ request, env }) {
     by_day: byDay.map(r => ({ day: r.day, views: Number(r.views), visitors: Number(r.visitors) })),
     top_pages: topPages.map(r => ({ path: r.path, views: Number(r.views), visitors: Number(r.visitors) })),
     referrers: referrers.map(r => ({ referrer: r.referrer, views: Number(r.views) })),
-    top_frames: topFrames.map(r => ({ frame_id: r.frame_id, opens: Number(r.opens) })),
+    top_frames: topFrames.map(r => ({ frame_id: r.frame_id, name: r.name, opens: Number(r.opens), exports: Number(r.exports), daily_visitors: Number(r.daily_visitors) })),
     empty: views === 0
   }, 200, { 'cache-control': 'private, max-age=300' });
 }

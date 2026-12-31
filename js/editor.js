@@ -244,6 +244,8 @@ const Editor = (() => {
     FramesManager.renderFrameCards(el.framesGrid, frame => {
       frameConfig = frame;
       loadFrame(frame);
+      if (window.FrameoAnalytics) FrameoAnalytics.track('frame_open', { frame: frame.id });
+      if (window.FrameoBuddy) FrameoBuddy.selected(frame.name);
     });
   }
 
@@ -270,6 +272,26 @@ const Editor = (() => {
 
   function layeredFrame(frame) {
     return Array.isArray(frame.layers) && frame.layers.length > 0;
+  }
+
+  function loadLayeredStickers(frame, loadSeq, done) {
+    const stickers = Array.isArray(frame.stickers) ? frame.stickers : [];
+    if (!stickers.length) { done(); return; }
+    let left = stickers.length;
+    const finishOne = () => { left -= 1; if (!left && loadSeq === frameLoadSeq) done(); };
+    stickers.forEach(st => {
+      fabric.Image.fromURL(st.image, (img, error) => {
+        if (loadSeq !== frameLoadSeq) { if (img) img.dispose(); finishOne(); return; }
+        if (!error && img && img.width) {
+          img.set({ left: st.x, top: st.y, scaleX: st.w / img.width, scaleY: st.h / img.height,
+            opacity: Number.isFinite(+st.opacity) ? +st.opacity : 1, globalCompositeOperation: st.blendMode || 'source-over',
+            selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id),
+            hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor: '#5E3BFF', cornerColor: '#FF8A00', _layerId: st.id });
+          stickerObjects[st.id] = img; canvas.add(img);
+        }
+        finishOne();
+      }, { crossOrigin: 'anonymous' });
+    });
   }
 
   function loadLayeredFrame(frame, loadSeq) {
@@ -319,15 +341,17 @@ const Editor = (() => {
       if (el.canvasEmpty) el.canvasEmpty.style.display = 'none';
       if (el.canvasContainer) el.canvasContainer.style.display = '';
       if (el.canvasControls) el.canvasControls.style.display = '';
-      createTexts(frameConfig);
-      buildForm(frameConfig);
-      renderLayersPanel();
-      if (userImage) repositionImage();
-      syncPhotoNudge();
-      if (failed) App.showToast('في طبقة من الإطار ما حملتش. جرّب اختيار الإطار مرة تانية.', 'error', 6000);
-      restack();
-      fitCanvas();
-      canvas.renderAll();
+      loadLayeredStickers(frameConfig, loadSeq, () => {
+        createTexts(frameConfig);
+        buildForm(frameConfig);
+        renderLayersPanel();
+        if (userImage) repositionImage();
+        syncPhotoNudge();
+        if (failed) App.showToast('في طبقة من الإطار ما حملتش. جرّب اختيار الإطار مرة تانية.', 'error', 6000);
+        restack();
+        fitCanvas();
+        canvas.renderAll();
+      });
     }
 
     if (!art.length) { afterLayers(); return; }
@@ -410,7 +434,7 @@ const Editor = (() => {
         frameConfig.stickers.forEach(st=>{
           fabric.Image.fromURL(st.image, (sim, sErr)=>{
             if (sErr || !sim || !sim.width) return;
-            sim.set({ left: st.x, top: st.y, scaleX: st.w / sim.width, scaleY: st.h / sim.height, selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id), hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor:'#5E3BFF', cornerColor:'#FF8A00', _layerId: st.id });
+            sim.set({ left: st.x, top: st.y, scaleX: st.w / sim.width, scaleY: st.h / sim.height, opacity: Number.isFinite(+st.opacity) ? +st.opacity : 1, globalCompositeOperation: st.blendMode || 'source-over', selectable: !isLayerLocked(st.id), evented: !isLayerLocked(st.id), visible: !isLayerHidden(st.id), hasControls: !isLayerLocked(st.id), hasBorders: true, borderColor:'#5E3BFF', cornerColor:'#FF8A00', _layerId: st.id });
             stickerObjects[st.id]=sim; canvas.add(sim); restack(); canvas.renderAll(); renderLayersPanel();
           }, { crossOrigin: 'anonymous' });
         });
@@ -1117,6 +1141,7 @@ const Editor = (() => {
       if (grid) grid.innerHTML = '<p class="frames-empty">' + msg + '</p>';
       return;
     }
+    if (window.FrameoBuddy) FrameoBuddy.welcome(true, share.frame.name);
     /* الإطار واحد، فمفيش داعي لشبكة اختيار */
     const picker = document.getElementById('framesGrid');
     if (picker && picker.closest('.panel, .editor-panel, section')) {
@@ -1169,6 +1194,8 @@ const Editor = (() => {
       loadFrame(frameConfig);
       FramesManager.markActive(el.framesGrid, initial.id);
     }
+    if (!window.__SHARE_TOKEN && window.FrameoBuddy) FrameoBuddy.welcome(false);
+    if (FramesManager.bindFrameViewSwitch) FramesManager.bindFrameViewSwitch();
 
     goToStep(1);
   }

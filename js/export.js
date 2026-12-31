@@ -11,6 +11,12 @@
 const Export = (() => {
   function getCanvas() { return Editor.getCanvas(); }
   function getConfig() { return Editor.getFrameConfig(); }
+  function trackExport() {
+    if (!window.FrameoAnalytics) return;
+    const cfg = getConfig();
+    const frame = cfg && cfg.id ? cfg.id : (new URLSearchParams(location.search).get('frame') || '');
+    FrameoAnalytics.track('export', { frame });
+  }
 
   // Produce every export object IN ORDER (bottom-to-top, same as the live
   // canvas): user image → frame → text. Images are cloned async; text is
@@ -119,14 +125,14 @@ const Export = (() => {
     if (btnPNG) btnPNG.addEventListener('click', () => {
       if (!getCanvas()) return;
       exportImage('png')
-        .then(() => App.showToast('تم تحميل الصورة PNG', 'success'))
+        .then(() => { trackExport(); if (window.FrameoBuddy) FrameoBuddy.thanks(); App.showToast('تم تحميل الصورة PNG', 'success'); })
         .catch(e => App.showToast('فشل التصدير — ' + (e.message || e), 'error'));
     });
 
     if (btnJPG) btnJPG.addEventListener('click', () => {
       if (!getCanvas()) return;
       exportImage('jpg')
-        .then(() => App.showToast('تم تحميل الصورة JPG', 'success'))
+        .then(() => { trackExport(); if (window.FrameoBuddy) FrameoBuddy.thanks(); App.showToast('تم تحميل الصورة JPG', 'success'); })
         .catch(e => App.showToast('فشل التصدير — ' + (e.message || e), 'error'));
     });
 
