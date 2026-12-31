@@ -16,8 +16,9 @@ export async function onRequestGet({ params, env, request }) {
 
   let upstream;
   try {
+    // The repo is public. Do not send the write token on asset reads: an expired
+    // token makes raw.githubusercontent return 404 even though the file exists.
     upstream = await fetch(raw, {
-      headers: env.GITHUB_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_TOKEN } : {},
       cf: {
         cacheEverything: true,
         cacheTtlByStatus: { '200-299': 86400, '404': -1, '500-599': -1 }

@@ -112,7 +112,6 @@ export async function siblingVariant(env, image, suffix) {
     const raw = 'https://raw.githubusercontent.com/' + env.GITHUB_REPO + '/' + (env.GITHUB_BRANCH || 'main') + '/' + candidate;
     const res = await fetch(raw, {
       method: 'HEAD',
-      headers: env.GITHUB_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_TOKEN } : {},
       cf: {
         cacheEverything: true,
         cacheTtlByStatus: { '200-299': 300, '404': -1, '500-599': -1 }
