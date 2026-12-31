@@ -22,5 +22,7 @@ export async function onRequestGet({ env }) {
     'select id,name,visibility,image_path,image_url,config,sort_order,updated_at from frames where visibility = ? and approved_at is not null order by sort_order asc, updated_at desc',
     ['public']
   );
-  return json({ frames: await Promise.all(rows.map(r => withThumb(env, r))) }, 200, { 'cache-control': 'public, max-age=60' });
+  return json({ frames: await Promise.all(rows.map(r => withThumb(env, r))) }, 200, {
+    'cache-control': 'public, max-age=30, stale-while-revalidate=120'
+  });
 }

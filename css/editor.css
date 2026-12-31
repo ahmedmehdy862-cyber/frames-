@@ -613,6 +613,16 @@
 
 .canvas-controls .form-range { width: 130px; }
 
+.photo-nudge {
+  display: flex; align-items: center; gap: 5px;
+  padding-inline-start: var(--sp-sm);
+  border-inline-start: 1px solid rgba(201,163,92,0.2);
+}
+.ctrl-btn--nudge {
+  width: 34px; height: 34px; min-width: 34px;
+  font-size: 1rem; line-height: 1;
+}
+
 .canvas-controls .form-range::-webkit-slider-thumb {
   background: var(--amber);
   border-color: var(--ink);

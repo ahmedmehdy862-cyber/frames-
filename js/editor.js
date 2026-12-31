@@ -29,6 +29,8 @@ const Editor = (() => {
   let layeredOrderIds = [];     // معرّفات الطبقات من تحت لفوق
   let currentStep = 1;
   let frameConfig = null;
+  let frameLoadSeq = 0;
+  let frameReady = false;
 
   const el = {};
 
@@ -41,7 +43,7 @@ const Editor = (() => {
       'uploadZone','fileInput','uploadPreview','previewImg','removeImage',
       'framesGrid','textForm',
       'btnNext','btnPrev','mobileNext','mobilePrev',
-      'zoomSlider','zoomValue','zoomIn','zoomOut','resetImage'
+      'zoomSlider','zoomValue','zoomIn','zoomOut','resetImage','photoNudge'
     ].forEach(id => { el[id] = document.getElementById(id); });
   }
 
@@ -59,12 +61,27 @@ const Editor = (() => {
     return frame;
   }
 
+  function loadCanvasImage(src, done) {
+    let retries = 1;
+    const attempt = () => fabric.Image.fromURL(src, (img, error) => {
+      if ((!img || error || !img.width) && retries-- > 0) {
+        setTimeout(attempt, 350);
+        return;
+      }
+      done(img, error);
+    }, { crossOrigin: 'anonymous' });
+    attempt();
+  }
+
   /* ===== CANVAS ===== */
   function initCanvas() {
     canvas = new fabric.Canvas('editorCanvas', {
       backgroundColor: '#e8e6e1',
       preserveObjectStacking: true,
       selection: false
+    });
+    canvas.on('object:moving', event => {
+      if (event.target === userImage) clampImagePosition();
     });
     fitCanvas();
     window.addEventListener('resize', fitCanvas);
@@ -109,6 +126,14 @@ const Editor = (() => {
   /* ===== STEPS ===== */
   function goToStep(step) {
     if (step < 1 || step > 4) return;
+    if (step > 1 && !userImage) {
+      App.showToast('ارفع الصورة الأول عشان تكمل التصميم.', 'error');
+      return;
+    }
+    if (step > 2 && (!frameConfig || !frameReady)) {
+      App.showToast('اختار إطار قبل ما تكمل.', 'error');
+      return;
+    }
     currentStep = step;
     document.querySelectorAll('.sidebar__panel').forEach(p =>
       p.classList.toggle('active', +p.dataset.panel === step)
@@ -200,6 +225,7 @@ const Editor = (() => {
       restack();
       canvas.renderAll();
       updateZoom(100);
+      syncPhotoNudge();
       App.showToast('الصورة بتتحرّك لتظهر في الفتحة', 'info');
     });
   }
@@ -246,7 +272,7 @@ const Editor = (() => {
     return Array.isArray(frame.layers) && frame.layers.length > 0;
   }
 
-  function loadLayeredFrame(frame) {
+  function loadLayeredFrame(frame, loadSeq) {
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
@@ -279,8 +305,11 @@ const Editor = (() => {
 
     const art = order.map(id => byId.get(id)).filter(l => l && l.role === 'art' && l.asset);
     let left = art.length;
+    let failed = 0;
 
     function afterLayers() {
+      if (loadSeq !== frameLoadSeq) return;
+      frameReady = failed === 0;
       /* الصور بتضاف بترتيب layerOrder مش بترتيب ما وصلت: الصورة اللي بتوصل
          متأخرة ماينفعش تقعد فوق الصورة اللي قبلها. */
       layeredOrderIds.forEach(id => {
@@ -294,6 +323,8 @@ const Editor = (() => {
       buildForm(frameConfig);
       renderLayersPanel();
       if (userImage) repositionImage();
+      syncPhotoNudge();
+      if (failed) App.showToast('في طبقة من الإطار ما حملتش. جرّب اختيار الإطار مرة تانية.', 'error', 6000);
       restack();
       fitCanvas();
       canvas.renderAll();
@@ -301,7 +332,13 @@ const Editor = (() => {
 
     if (!art.length) { afterLayers(); return; }
     art.forEach(l => {
-      fabric.Image.fromURL(Api.imageUrl(l.asset), (img, err) => {
+      loadCanvasImage(Api.imageUrl(l.asset), (img, err) => {
+        if (loadSeq !== frameLoadSeq) {
+          if (img) img.dispose();
+          left -= 1;
+          if (left === 0) afterLayers();
+          return;
+        }
         if (!err && img && img.width) {
           img.set({
             left: l.x, top: l.y,
@@ -312,30 +349,41 @@ const Editor = (() => {
           img._layerId = l.id;
           layeredArt.set(l.id, img);
           frameLayerObjects.push(img);
-        }
+        } else failed += 1;
         left -= 1;
         if (left === 0) afterLayers();
-      }, { crossOrigin: 'anonymous' });
+      });
     });
   }
 
   function loadFrame(frame) {
-    if (layeredFrame(frame)) { loadLayeredFrame(frame); return; }
+    const loadSeq = ++frameLoadSeq;
+    frameReady = false;
+    frame = normalizeFrame(frame);
+    if (layeredFrame(frame)) { loadLayeredFrame(frame, loadSeq); return; }
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
         'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). أبعاد الإطار محتاجة تكون أصغر.', 'error', 9000);
       return;
     }
+    (frameLayerObjects || []).forEach(object => canvas.remove(object));
+    frameLayerObjects = [];
     resetLayered();
     const src = frame.image;
-    fabric.Image.fromURL(src, (img, isError) => {
+    loadCanvasImage(src, (img, isError) => {
+      if (loadSeq !== frameLoadSeq) {
+        if (img) img.dispose();
+        return;
+      }
       if (isError || !img || !img.width) {
+        if (el.photoNudge) el.photoNudge.hidden = true;
         App.showToast('تعذّر تحميل صورة الإطار', 'error', 5000);
         return;
       }
       if (frameImage) canvas.remove(frameImage);
       frameImage = img;
+      frameReady = true;
 
       if (!frameConfig.canvasWidth) frameConfig.canvasWidth = img.width;
       if (!frameConfig.canvasHeight) frameConfig.canvasHeight = img.height;
@@ -380,7 +428,8 @@ const Editor = (() => {
       renderLayersPanel();
 
       if (userImage) repositionImage();
-    }, { crossOrigin: 'anonymous' });
+      syncPhotoNudge();
+    });
   }
 
   /* صورة المستخدم بتتقص على فتحة الصورة. الفتحة ثابتة في مكانها على الكانفس
@@ -410,9 +459,30 @@ const Editor = (() => {
       originX: 'center', originY: 'center',
       scaleX: sc, scaleY: sc
     });
+    clampImagePosition();
     applyPhotoClip();
     restack();
     canvas.renderAll();
+  }
+
+  function clampImagePosition() {
+    if (!userImage || !frameConfig || !frameConfig.photoArea) return;
+    const pa = frameConfig.photoArea;
+    const width = userImage.getScaledWidth();
+    const height = userImage.getScaledHeight();
+    const clampAxis = (position, start, size, objectSize) => {
+      if (objectSize <= size) return start + size / 2;
+      return Math.max(start + size - objectSize / 2, Math.min(start + objectSize / 2, position));
+    };
+    userImage.set({
+      left: clampAxis(userImage.left, pa.x, pa.width, width),
+      top: clampAxis(userImage.top, pa.y, pa.height, height)
+    });
+    userImage.setCoords();
+  }
+
+  function syncPhotoNudge() {
+    if (el.photoNudge) el.photoNudge.hidden = !(userImage && frameReady);
   }
 
   function isLayerHidden(id) {
@@ -914,10 +984,23 @@ const Editor = (() => {
 
   /* ===== ZOOM ===== */
   function initZoom() {
+    el.zoomSlider.min = '100';
     el.zoomSlider.addEventListener('input', () => zoomTo(+el.zoomSlider.value));
     el.zoomIn.addEventListener('click', () => zoomTo(Math.min(+el.zoomSlider.value + 10, 300)));
-    el.zoomOut.addEventListener('click', () => zoomTo(Math.max(+el.zoomSlider.value - 10, 10)));
+    el.zoomOut.addEventListener('click', () => zoomTo(Math.max(+el.zoomSlider.value - 10, 100)));
     el.resetImage.addEventListener('click', resetImagePos);
+    document.querySelectorAll('[data-photo-nudge]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (!userImage || !frameConfig) return;
+        const step = 12 / Math.max(canvas.getZoom(), 0.1);
+        const delta = {
+          up: [0, -step], right: [step, 0], down: [0, step], left: [-step, 0]
+        }[button.dataset.photoNudge] || [0, 0];
+        userImage.set({ left: userImage.left + delta[0], top: userImage.top + delta[1] });
+        clampImagePosition();
+        canvas.requestRenderAll();
+      });
+    });
   }
 
   function zoomTo(pct) {
@@ -926,7 +1009,9 @@ const Editor = (() => {
     const pa = frameConfig.photoArea;
     const nat = userImage._element;
     const base = Math.max(pa.width / nat.naturalWidth, pa.height / nat.naturalHeight);
+    pct = Math.max(100, Math.min(300, pct));
     userImage.set({ scaleX: base * (pct / 100), scaleY: base * (pct / 100) });
+    clampImagePosition();
     canvas.renderAll();
   }
 
@@ -1078,7 +1163,7 @@ const Editor = (() => {
           : 'هذا الإطار غير متاح',
         'error', 6000);
     }
-    if (!initial) initial = visible[0] || null;
+    if (!initial && window.__SHARE_TOKEN) initial = visible[0] || null;
     if (initial) {
       frameConfig = initial;
       loadFrame(frameConfig);

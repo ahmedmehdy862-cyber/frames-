@@ -90,11 +90,16 @@
     max-width: calc(100% - 24px);
     padding: 10px 14px;
     gap: 8px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
   }
   .canvas-controls .form-range { width: 90px; }
   .ctrl-label { display: none; }
+  .photo-nudge {
+    flex: 1 0 100%; justify-content: center;
+    padding: 4px 0 0; border-inline-start: 0;
+    border-top: 1px solid rgba(201,163,92,0.16);
+  }
 }
 
 /* ---------- هاتف ---------- */
@@ -119,6 +124,8 @@
 
   .canvas-controls .zoom-row { gap: 8px; }
   .canvas-controls .form-range { width: 84px; }
+  .photo-nudge { gap: 8px; }
+  .ctrl-btn--nudge { width: 40px; height: 40px; }
 }
 
 /* ---------- هاتف صغير ---------- */

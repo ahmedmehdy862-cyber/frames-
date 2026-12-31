@@ -107,6 +107,17 @@ const FramesManager = (() => {
       img.alt = frame.name;
       img.loading = 'lazy';
       img.decoding = 'async';
+      let usingFullImage = !frame.thumb || frame.thumb === frame.image;
+      img.addEventListener('error', () => {
+        if (!usingFullImage && frame.image) {
+          usingFullImage = true;
+          img.src = frame.image;
+          return;
+        }
+        img.style.display = 'none';
+        imgWrap.classList.add('frame-card__img--error');
+        imgWrap.setAttribute('aria-label', 'تعذّر تحميل معاينة الإطار');
+      });
       imgWrap.appendChild(img);
 
       const label = document.createElement('div');

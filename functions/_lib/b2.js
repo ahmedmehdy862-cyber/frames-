@@ -43,6 +43,7 @@ export async function uploadFile(env, { name, bytes, contentType }) {
       authorization: u.token,
       'x-bz-file-name': encodeURIComponent(name),
       'x-bz-content-sha1': sha1,
+      'x-bz-info-b2-cache-control': 'public, max-age=31536000, immutable',
       'content-type': contentType || 'application/octet-stream',
       'content-length': String(bytes.byteLength)
     },

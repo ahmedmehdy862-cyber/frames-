@@ -113,7 +113,10 @@ export async function siblingVariant(env, image, suffix) {
     const res = await fetch(raw, {
       method: 'HEAD',
       headers: env.GITHUB_TOKEN ? { authorization: 'Bearer ' + env.GITHUB_TOKEN } : {},
-      cf: { cacheTtl: 300, cacheEverything: true }
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { '200-299': 300, '404': -1, '500-599': -1 }
+      }
     });
     return res.ok ? candidate : '';
   } catch (e) { return ''; }
