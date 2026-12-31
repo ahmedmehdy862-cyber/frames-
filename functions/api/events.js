@@ -13,11 +13,38 @@ const host = (u) => {
   try { return new URL(u).host.replace(/^www\./, '').slice(0, 60); } catch (e) { return ''; }
 };
 
+async function readSmallJson(request) {
+  if (!request.body) return null;
+  try {
+    const reader = request.body.getReader();
+    const chunks = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 4096) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    return null;
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   const done = new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
-  if (!env.DB) return done;
-  let body = null;
-  try { body = await request.json(); } catch (e) { return done; }
+  if (!env.DB || !env.STATS_SALT) return done;
+  const body = await readSmallJson(request);
   if (!body || typeof body !== 'object') return done;
 
   const path = clip(body.path, 120) || '/';
@@ -30,7 +57,7 @@ export async function onRequestPost({ request, env }) {
   /* daily salt: yesterday's hashes cannot be compared with today's, by design */
   const day = new Date().toISOString().slice(0, 10);
   const ip = request.headers.get('cf-connecting-ip') || '';
-  const visitor = await sha16(day + '|' + (env.STATS_SALT || 'frameo') + '|' + ip + '|' + ua);
+  const visitor = await sha16(day + '|' + env.STATS_SALT + '|' + ip + '|' + ua);
 
   try {
     await env.DB.prepare(

@@ -8,7 +8,7 @@ import { readSession } from '../_lib/session.js';
 const sameOrigin = (request) => {
   const origin = request.headers.get('origin');
   if (!origin) return false;
-  try { return new URL(origin).host === new URL(request.url).host; } catch (e) { return false; }
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch (e) { return false; }
 };
 
 export async function onRequestPost({ request, env }) {

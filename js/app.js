@@ -14,6 +14,19 @@ const App = (() => {
     fn();
   }
 
+  /* نسخة الصانع واحدة في الشاشة: لما ختم أول الصفحة يبان، شارة الهيدر تنسحب.
+     مش عرضين لنفس الحاجة في نفس الوقت، ولا ختم بيختفي من غير بديل. */
+  function initMarkSwap() {
+    const others = Array.from(document.querySelectorAll('.fx-mark')).filter(el => !el.closest('.header'));
+    if (!others.length || !('IntersectionObserver' in window)) return;
+    const shown = new Set();
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { e.isIntersecting ? shown.add(e.target) : shown.delete(e.target); });
+      document.body.classList.toggle('mark-inview', shown.size > 0);
+    }, { threshold: 0.35 });
+    others.forEach(el => io.observe(el));
+  }
+
   function initMobileMenu() {
     const btn = document.getElementById('menuBtn');
     const nav = document.getElementById('mainNav');
@@ -166,6 +179,7 @@ const App = (() => {
 
   function init() {
     initHeader();
+    initMarkSwap();
     initMobileMenu();
     initSmoothScroll();
     initReveal();

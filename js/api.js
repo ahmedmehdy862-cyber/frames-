@@ -106,6 +106,10 @@ const Api = (() => {
       textColors: Array.isArray(c.textColors) && c.textColors.length
         ? c.textColors.filter(x => /^#[0-9a-fA-F]{3,8}$/.test(x)).slice(0, 12) : ['#FFFFFF'],
       colorPolicy: ['all', 'set', 'fixed'].includes(c.colorPolicy) ? c.colorPolicy : undefined,
+      /* سياسة الخط: كل الخطوط / مجموعة يختارها المصمم / خط واحد مقفول */
+      fontPolicy: ['all', 'set', 'locked'].includes(c.fontPolicy) ? c.fontPolicy : undefined,
+      fonts: Array.isArray(c.fonts)
+        ? c.fonts.map(f => String(f).slice(0, 40)).filter(Boolean).slice(0, 24) : undefined,
       textSizePolicy: ['open', 'locked'].includes(c.textSizePolicy) ? c.textSizePolicy : undefined,
       text,
       stickers: Array.isArray(c.stickers) ? c.stickers.map(s => ({
@@ -168,6 +172,8 @@ const Api = (() => {
         imageThumb: f.imageThumb || '',
         photoArea: f.photoArea, textColors: f.textColors, text: f.text,
         colorPolicy: f.colorPolicy || 'all',
+        fontPolicy: f.fontPolicy || 'all',
+        fonts: (f.fonts || []).slice(0, 24),
         textSizePolicy: f.textSizePolicy || 'open',
         stickers: (f.stickers || []).map(s => ({ id: s.id, name: s.name, image: s.imagePath, x: s.x, y: s.y, w: s.w, h: s.h })),
         layerOrder: f.layerOrder,
@@ -354,6 +360,11 @@ const Api = (() => {
     });
   }
 
+  /* ---------- الإحصائيات ---------- */
+  async function getStats(days) {
+    return req('/api/admin/stats?days=' + (days || 7), { timeout: 20000 });
+  }
+
   /* ---------- إعدادات الموقع ---------- */
   async function getHero() {
     const data = await req('/api/settings/hero', { timeout: PUBLIC_TIMEOUT });
@@ -437,7 +448,7 @@ const Api = (() => {
     getProfile,
     listAll, insertFrame, updateFrame, deleteFrame,
     uploadImage, copyImage, removeImages, capabilities,
-    getHero, saveHero,
+    getHero, saveHero, getStats,
     listFonts, adminFonts, uploadFont, deleteFont,
     listUsers, adminUsers, listCreatorRequests, decideCreatorRequest, changePassword,
     listShareLinks, createShareLink, shareLinkAction, shareLinkUses, approveFrame

@@ -64,7 +64,16 @@ async function gate(env, request, link) {
 
 const serve = async (env, request, link, user) => {
   const stamp = new Date().toISOString();
-  await run(env, 'update share_links set uses = uses + 1, last_used_at = ? where id = ?', [stamp, link.id]);
+  const consumed = await first(
+    env,
+    `update share_links set uses = uses + 1, last_used_at = ?
+      where id = ? and revoked_at is null
+        and (expires_at is null or expires_at > ?)
+        and (max_uses is null or uses < max_uses)
+      returning uses`,
+    [stamp, link.id, stamp]
+  );
+  if (!consumed) return fail('link_unavailable', 410);
   await logUse(env, link.id, user, 'open', request);
   const frame = toPublic({
     id: 'shared',
@@ -81,7 +90,7 @@ const serve = async (env, request, link, user) => {
     allow_download: !!link.allow_download,
     expires_at: link.expires_at,
     max_uses: link.max_uses,
-    uses: link.uses + 1
+    uses: Number(consumed.uses)
   }, 200, { 'cache-control': 'no-store' });
 };
 

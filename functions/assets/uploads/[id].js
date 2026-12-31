@@ -32,11 +32,15 @@ export async function onRequestGet({ params, env, request }) {
      refused by some browsers */
   const FONT_TYPE = { woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' };
   const ext = (name.split('.').pop() || '').toLowerCase();
-  const type = FONT_TYPE[ext] || upstream.headers.get('content-type') || 'application/octet-stream';
+  const type = FONT_TYPE[ext] || (ext === 'svg' ? 'image/svg+xml; charset=utf-8' : upstream.headers.get('content-type')) || 'application/octet-stream';
   const etag = upstream.headers.get('etag');
-  if (etag && request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { etag } });
-
-  const headers = { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' };
+  const headers = {
+    'content-type': type,
+    'cache-control': 'public, max-age=31536000, immutable',
+    'x-content-type-options': 'nosniff'
+  };
+  if (ext === 'svg') headers['content-security-policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
   if (etag) headers.etag = etag;
+  if (etag && request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
   return new Response(upstream.body, { status: 200, headers });
 }

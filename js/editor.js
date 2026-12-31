@@ -200,7 +200,7 @@ const Editor = (() => {
       restack();
       canvas.renderAll();
       updateZoom(100);
-      App.showToast('حرّك الصورة لتظهر في الفتحة', 'info');
+      App.showToast('الصورة بتتحرّك لتظهر في الفتحة', 'info');
     });
   }
 
@@ -250,7 +250,7 @@ const Editor = (() => {
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
-        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
+        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). أبعاد الإطار محتاجة تكون أصغر.', 'error', 9000);
       return;
     }
     const order = Array.isArray(frame.layerOrder) && frame.layerOrder.length
@@ -324,7 +324,7 @@ const Editor = (() => {
     const tooBig = canvasTooLarge(frame.canvasWidth, frame.canvasHeight);
     if (tooBig) {
       App.showToast('حجم الإطار ' + tooBig.w + '×' + tooBig.h + ' (' + tooBig.mp + ' ميجابكسل) أكبر من الحد ' +
-        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). صغّر أبعاد الإطار.', 'error', 9000);
+        'اللي سفاري على iOS بيقدر يرسمه (16.7 ميجابكسل). أبعاد الإطار محتاجة تكون أصغر.', 'error', 9000);
       return;
     }
     resetLayered();
@@ -562,10 +562,31 @@ const Editor = (() => {
   ];
 
   /* الخط بيتحمّل وقت ما يختاره المستخدم بس، وقبل الرسم على الكانفس */
+  /* سياسة الخط بتيجي من الإطار: مقفول (خط واحد بس) / مجموعة / الكل.
+     الاختيار بيتقفل والقايمة بتتقص، فالإطار اللي مصمم بخط معيّن ما يتغيّرش. */
+  function fontChoicesFor(frame, cfg) {
+    const policy = (frame && frame.fontPolicy) || 'all';
+    const own = (cfg && cfg.fontFamily) || '';
+    if (policy === 'locked') {
+      const only = own || 'Cairo';
+      return FONT_FAMILIES.filter(f => f.value === only).concat(
+        FONT_FAMILIES.some(f => f.value === only) ? [] : [{ value: only, label: only }]
+      );
+    }
+    if (policy === 'set') {
+      const allowed = Array.isArray(frame && frame.fonts) ? frame.fonts : [];
+      if (!allowed.length) return FONT_FAMILIES.slice();
+      return FONT_FAMILIES.filter(f => allowed.includes(f.value))
+        .concat(allowed.filter(a => !FONT_FAMILIES.some(f => f.value === a)).map(a => ({ value: a, label: a })));
+    }
+    return FONT_FAMILIES.slice();
+  }
+
   /* خطوط رفعها صاحب الموقع: بتتقرأ من /api/fonts وبتتضاف لقايمة الخطوط زي
      المدمجة بالظبط، عشان الإطار اللي متسجل بخط مرفوع يفتح بيه لأي حد. */
   async function loadUploadedFonts() {
-    if (!window.Api || !Api.listFonts) return;
+    /* Api معرّفة بـ const في سكربت عادي، فمش على window — بنسأل عنها بالاسم */
+    if (typeof Api === 'undefined' || !Api.listFonts) return;
     try {
       const list = await Api.listFonts();
       list.forEach(f => {
@@ -740,11 +761,14 @@ const Editor = (() => {
       const fontLab = document.createElement('label');
       fontLab.className = 'form-label';
       fontLab.setAttribute('for', inputId + '-font');
-      fontLab.textContent = 'خط ' + label + (lock.font ? ' (مقفول)' : '');
+      fontLab.textContent = 'خط ' + label + (lock.font || (frame && frame.fontPolicy) === 'locked' ? ' (مقفول)' : '');
       const fontSel = document.createElement('select');
       fontSel.className = 'form-input'; fontSel.id = inputId + '-font';
-      fontSel.disabled = lock.font;
-      FONT_FAMILIES.forEach((f, i) => {
+      const fontPolicy = (frame && frame.fontPolicy) || 'all';
+      /* مقفول = المستخدم ما يقدرش يفتح القايمة أصلاً */
+      fontSel.disabled = lock.font || fontPolicy === 'locked';
+      const choices = fontChoicesFor(frame, cfg);
+      choices.forEach((f, i) => {
         const o = document.createElement('option');
         o.value = String(i); o.textContent = f.label;
         o.style.fontFamily = f.value;
@@ -752,8 +776,14 @@ const Editor = (() => {
         if (f.value === st.fontFamily && (!f.weight || f.weight === (st.fontWeight || cfg.fontWeight || 'bold'))) o.selected = true;
         fontSel.appendChild(o);
       });
+      if (fontPolicy === 'locked') {
+        const note = document.createElement('small');
+        note.className = 'form-hint';
+        note.textContent = 'الخط مقفول في الإطار';
+        fontGroup.appendChild(note);
+      }
       fontSel.addEventListener('change', async () => {
-        const pick = FONT_FAMILIES[+fontSel.value] || FONT_FAMILIES[0];
+        const pick = choices[+fontSel.value] || choices[0];
         st.fontFamily = pick.value;
         const props = { fontFamily: pick.value };
         if (pick.weight) { st.fontWeight = pick.weight; props.fontWeight = pick.weight; }
@@ -930,7 +960,7 @@ const Editor = (() => {
       const area = document.getElementById('canvasArea');
       panel = document.createElement('div');
       panel.id='layersPanel'; panel.className='fc-layers';
-      panel.innerHTML='<div class="fc-layers__head"><span>🎚️ الطبقات</span><button type="button" id="layersToggle" class="fc-layers__toggle" aria-label="طي لوحة الطبقات">—</button></div><div id="layersListEd" class="fc-layers__list"></div><small class="fc-layers__hint">الأعلى = في المقدمة · 🚫 مخفية · 🔒 مقفولة</small>';
+      panel.innerHTML='<div class="fc-layers__head"><span>🎚️ الطبقات</span><button type="button" id="layersToggle" class="fc-layers__toggle" aria-label="طي لوحة الطبقات">—</button></div><div id="layersListEd" class="fc-layers__list"></div><small class="fc-layers__hint">الأعلى = في المقدمة · 🚫 مخفية · 🔒 مقفولة · ترتيب الطبقات بيتعدّل من لوحة التحكم</small>';
       area.style.position='relative';
       area.appendChild(panel);
       if (window.innerWidth <= 900) panel.classList.add('is-collapsed');
@@ -960,27 +990,11 @@ const Editor = (() => {
       const hidden=isLayerHidden(id), locked=isLayerLocked(id);
       const row=document.createElement('div');
       row.className='fc-layer'+(hidden?' is-hidden':'')+(locked?' is-locked':'')+(id==='frame'?' is-fixed':'');
-      row.draggable=!hidden; row.dataset.id=id;
-      row.innerHTML=`<span class="fc-layer__icon">${icon}</span><span class="fc-layer__name">${label}</span><span class="fc-layer__tags">${hidden?'<i title="مخفية">🚫</i>':''}${locked?'<i title="مقفولة">🔒</i>':''}</span><span class="fc-layer__move"><button type="button" data-up aria-label="للأعلى">↑</button><button type="button" data-down aria-label="للأسفل">↓</button></span>`;
+      /* الطبقات هنا للعرض بس: الترتيب بيتغيّر من لوحة التحكم، مش من المحرر */
+      row.dataset.id=id;
+      row.innerHTML=`<span class="fc-layer__icon">${icon}</span><span class="fc-layer__name">${label}</span><span class="fc-layer__tags">${hidden?'<i title="مخفية">🚫</i>':''}${locked?'<i title="مقفولة">🔒</i>':''}</span>`;
       list.appendChild(row);
     });
-    // drag
-    let drag=null;
-    list.querySelectorAll('[draggable]').forEach(r=>{
-      r.addEventListener('dragstart',()=>{drag=r});
-      r.addEventListener('dragover', e=>{ e.preventDefault(); if(drag && drag!==r){ const idx=[...list.children].indexOf(r), idxD=[...list.children].indexOf(drag); if(idx>idxD) r.after(drag); else r.before(drag); }});
-      r.addEventListener('dragend', async ()=>{ await applyLayerReorder(); });
-      r.querySelector('[data-up]').addEventListener('click', async ()=>{ const prev=r.previousElementSibling; if(prev) prev.before(r); await applyLayerReorder(); });
-      r.querySelector('[data-down]').addEventListener('click', async ()=>{ const nxt=r.nextElementSibling; if(nxt) nxt.after(r); await applyLayerReorder(); });
-    });
-  }
-  async function applyLayerReorder(){
-    const list=document.getElementById('layersListEd'); if(!list) return;
-    const topToBottom=[...list.children].map(x=>x.dataset.id);
-    const bottomToTop=[...topToBottom].reverse();
-    frameConfig.layerOrder=bottomToTop;
-    restack(); canvas.renderAll();
-    App.showToast('تم تحديث ترتيب الطبقات','info',2000);
   }
 
   function getCanvas() { return canvas; }

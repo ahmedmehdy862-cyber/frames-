@@ -83,6 +83,16 @@ export function validateFrame(f) {
     if (photos === 0) return 'no_photo_layer';
     if (photos > 1) return 'two_photo_layers';
   }
+  /* سياسة الخط: مقفول / مجموعة / الكل، والقايمة أسماء عائلات بس */
+  const fontPolicy = config.fontPolicy;
+  if (fontPolicy !== undefined && !['all', 'set', 'locked'].includes(fontPolicy)) return 'bad_font_policy';
+  if (config.fonts !== undefined) {
+    if (!Array.isArray(config.fonts)) return 'bad_font_list';
+    if (config.fonts.length > 24) return 'bad_font_list';
+    for (const fam of config.fonts) {
+      if (typeof fam !== 'string' || !/^[A-Za-z0-9 _-]{1,40}$/.test(fam)) return 'bad_font_list';
+    }
+  }
   const cfg = JSON.stringify(f.config || {});
   if (cfg.length > 200000) return 'config_too_large';
   const order = Number(f.sortOrder || 0);

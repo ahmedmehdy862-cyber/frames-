@@ -12,7 +12,7 @@ import { createSession, sessionCookie, sha256Hex } from '../../_lib/session.js';
 const sameOrigin = (request) => {
   const origin = request.headers.get('origin');
   if (!origin) return false;
-  try { return new URL(origin).host === new URL(request.url).host; } catch (e) { return false; }
+  try { return new URL(origin).origin === new URL(request.url).origin; } catch (e) { return false; }
 };
 
 const lookup = async (env, token) => {
@@ -50,11 +50,12 @@ export async function onRequestPost({ request, env }) {
 
   const stamp = new Date().toISOString();
   const hash = await hashPassword(password);
-  await run(
+  const updated = await run(
     env,
-    'update users set password_hash = ?, email_verified_at = coalesce(email_verified_at, ?), updated_at = ? where id = ?',
+    "update users set password_hash = ?, email_verified_at = coalesce(email_verified_at, ?), updated_at = ? where id = ? and (password_hash is null or password_hash = '')",
     [hash, stamp, stamp, row.user_id]
   );
+  if (!updated || !updated.meta || updated.meta.changes !== 1) return fail('invalid_token', 400);
   await run(env, 'update email_tokens set used_at = ? where token_hash = ?', [stamp, row.token_hash]);
   await run(env, "update email_tokens set used_at = ? where user_id = ? and kind = 'setup' and used_at is null", [stamp, row.user_id]);
 

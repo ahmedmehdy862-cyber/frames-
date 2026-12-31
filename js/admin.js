@@ -75,6 +75,114 @@
   }
 
   /* ======================================================
+     الإحصائيات — أرقام من قاعدة البيانات بس، مفيش تقديرات
+     ====================================================== */
+  let statsDays = 7;
+
+  async function loadStats(days) {
+    if (days) statsDays = days;
+    document.querySelectorAll('#statsRange [data-days]').forEach(b => {
+      b.classList.toggle('btn--amber', +b.dataset.days === statsDays);
+      b.classList.toggle('btn--ghost', +b.dataset.days !== statsDays);
+    });
+    const body = $('statsBody'), empty = $('statsEmpty');
+    let data = null;
+    try {
+      data = await Api.getStats(statsDays);
+    } catch (e) {
+      if (body) body.hidden = true;
+      if (empty) {
+        empty.hidden = false;
+        empty.innerHTML = '<strong>تعذّر تحميل الإحصائيات</strong><span>' + errText(e) + '</span>';
+      }
+      return;
+    }
+    if (!data || data.empty) {
+      if (body) body.hidden = true;
+      if (empty) {
+        empty.hidden = false;
+        empty.innerHTML = '<strong>مفيش بيانات لسه</strong><span>الأرقام هتبدأ تظهر أول ما حد يفتح الموقع بعد النشر.</span>';
+      }
+      return;
+    }
+    if (empty) empty.hidden = true;
+    if (body) body.hidden = false;
+
+    const t = data.totals || {};
+    const cards = [
+      ['زيارات', t.views],
+      ['زوّار', t.visitors],
+      ['فتحوا إطار', t.frame_opens],
+      ['نزّلوا التصميم', t.exports]
+    ];
+    const cc = $('statsCards');
+    if (cc) {
+      cc.textContent = '';
+      cards.forEach(([label, value]) => {
+        const d = document.createElement('div');
+        d.className = 'stat-card';
+        const b = document.createElement('b');
+        b.textContent = String(value == null ? 0 : value);
+        const sp = document.createElement('span');
+        sp.textContent = label;
+        d.appendChild(b); d.appendChild(sp);
+        cc.appendChild(d);
+      });
+      if (t.export_rate != null) {
+        const d = document.createElement('div');
+        d.className = 'stat-card stat-card--soft';
+        const b = document.createElement('b');
+        b.textContent = t.export_rate + '%';
+        const sp = document.createElement('span');
+        sp.textContent = 'من اللي فتحوا إطار نزّلوا التصميم';
+        d.appendChild(b); d.appendChild(sp);
+        cc.appendChild(d);
+      }
+    }
+
+    /* رسم بسيط بأعمدة: أطول يوم = أعلى عمود، من غير أي مكتبة */
+    const chart = $('statsChart');
+    if (chart) {
+      chart.textContent = '';
+      const days = data.by_day || [];
+      const max = Math.max(1, ...days.map(d => d.views));
+      days.forEach(d => {
+        const col = document.createElement('div');
+        col.className = 'stat-bar';
+        col.title = d.day + ' — ' + d.views + ' زيارة · ' + d.visitors + ' زائر';
+        const fill = document.createElement('i');
+        fill.style.height = Math.max(2, Math.round((d.views / max) * 100)) + '%';
+        const lab = document.createElement('small');
+        lab.textContent = d.day.slice(8);
+        col.appendChild(fill); col.appendChild(lab);
+        chart.appendChild(col);
+      });
+    }
+
+    const fillTable = (id, rows, cells) => {
+      const tb = $(id);
+      if (!tb) return;
+      tb.textContent = '';
+      (rows || []).forEach(r => {
+        const tr = document.createElement('tr');
+        cells(r).forEach(v => {
+          const td = document.createElement('td');
+          td.textContent = String(v);
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      });
+      if (!rows || !rows.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 3; td.textContent = '—'; tr.appendChild(td); tb.appendChild(tr);
+      }
+    };
+    fillTable('statsPages', data.top_pages, r => [r.path, r.views, r.visitors]);
+    fillTable('statsRefs', data.referrers, r => [r.referrer, r.views]);
+  }
+
+  /* ======================================================
      الدخول والجلسة
      ====================================================== */
   async function boot() {
@@ -111,6 +219,12 @@
     $('meName').textContent = me.display_name || me.email;
     $('meRole').textContent = ROLE_LABEL[me.role] || me.role;
     show('tabAccountsBtn', me.role === 'admin');
+    show('tabStatsBtn', me.role === 'admin');
+    const range = $('statsRange');
+    if (range) range.addEventListener('click', e => {
+      const b = e.target.closest('[data-days]');
+      if (b) loadStats(+b.dataset.days);
+    });
     resetIdle();
     ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
     await loadFrames();
@@ -224,8 +338,10 @@
   function switchTab(name) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     show('tabFrames', name === 'frames');
+    show('tabStats', name === 'stats');
     show('tabAccounts', name === 'accounts');
     if (name === 'accounts') loadAccounts();
+    if (name === 'stats') loadStats();
   }
 
   /* ======================================================
@@ -303,6 +419,8 @@
     photoAreaAuto = !!f.photoAreaAuto;
     if ($('fColorPolicy')) $('fColorPolicy').value = ['all', 'set', 'fixed'].includes(f.colorPolicy) ? f.colorPolicy : 'all';
     if ($('fTextSizePolicy')) $('fTextSizePolicy').value = ['open', 'locked'].includes(f.textSizePolicy) ? f.textSizePolicy : 'open';
+    if ($('fFontPolicy')) $('fFontPolicy').value = ['all', 'set', 'locked'].includes(f.fontPolicy) ? f.fontPolicy : 'all';
+    renderFontPolicyList(f);
     hiddenLayers = Array.isArray(f.layerHidden) ? [...f.layerHidden] : [];
     lockedLayers = Array.isArray(f.layerLocked) ? [...f.layerLocked] : [];
     selectedLayer = null;
@@ -471,6 +589,9 @@
       fontLimits = data.limits || fontLimits;
       mergeFonts(data.fonts);
       renderFonts(data);
+      /* لو الإطار مفتوح قبل ما القايمة توصل، الخطوط المرفوعة بتتضاف للقوايم المفتوحة
+         من غير ما نعيد رسم الصفوف */
+      (data.fonts || []).forEach(addFontToSelects);
       if (data.migrated === false) {
         const note = $('fontsNote');
         if (note) { note.hidden = false; note.textContent = 'جدول الخطوط مش موجود في قاعدة البيانات — شغّل schema-fonts.sql مرة واحدة.'; }
@@ -528,6 +649,30 @@
       if (e && e.status === 409) toast('الخط مستخدم في إطار — مش هينفع يتحذف.', 'error');
       else toast('تعذّر الحذف: ' + errText(e), 'error');
     }
+  }
+
+  /* قايمة الخطوط المسموحة: بتظهر لما السياسة تبقى «خطوط محددة» */
+  function renderFontPolicyList(f) {
+    const box = $('fontsPolicyBox'), list = $('fontsPolicyList');
+    if (!box || !list) return;
+    const policy = f && f.fontPolicy ? f.fontPolicy : 'all';
+    box.hidden = policy !== 'set';
+    if (policy !== 'set') return;
+    const chosen = new Set((f && f.fonts) || []);
+    list.textContent = '';
+    FONT_CHOICES.forEach(([value, label]) => {
+      if ([...list.querySelectorAll('input')].some(i => i.value === value)) return;
+      const lab = document.createElement('label');
+      lab.className = 'check';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.value = value;
+      cb.checked = chosen.has(value);
+      const span = document.createElement('span');
+      span.textContent = label;
+      span.style.fontFamily = value;
+      lab.appendChild(cb); lab.appendChild(span);
+      list.appendChild(lab);
+    });
   }
 
   /* ---------- النصوص ---------- */
@@ -859,6 +1004,8 @@
       photoAreaAuto: photoAreaAuto || undefined,
       textColors: colors.length ? colors : ['#FFFFFF'],
       colorPolicy: $('fColorPolicy') ? $('fColorPolicy').value : 'all',
+      fontPolicy: $('fFontPolicy') ? $('fFontPolicy').value : 'all',
+      fonts: [...document.querySelectorAll('#fontsPolicyList input[type=checkbox]:checked')].map(i => i.value),
       textSizePolicy: $('fTextSizePolicy') ? $('fTextSizePolicy').value : 'open',
       text: base.text, stickers: base.stickers, locks,
       layers: frameLayers.length ? frameLayers : undefined,
@@ -1960,6 +2107,10 @@
     });
     if ($('btnCopyShare')) $('btnCopyShare').addEventListener('click', () => copyText($('shareUrl').value));
     $('btnGenPass').addEventListener('click', () => { $('accPass').value = genPassword(); $('accPass').type = 'text'; });
+    if ($('fFontPolicy')) $('fFontPolicy').addEventListener('change', () => {
+      const keep = [...document.querySelectorAll('#fontsPolicyList input:checked')].map(i => i.value);
+      renderFontPolicyList({ fontPolicy: $('fFontPolicy').value, fonts: keep });
+    });
     if ($('btnFontUpload')) $('btnFontUpload').addEventListener('click', () => $('fontFiles').click());
     if ($('fontFiles')) $('fontFiles').addEventListener('change', onFontPick);
     $('btnHeroOpen').addEventListener('click', openHero);
