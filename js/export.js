@@ -61,15 +61,32 @@ const Export = (() => {
   }
 
   function downloadBlob(blob, filename) {
+    if (!blob || !blob.size) throw new Error('ملف الصورة الناتج فارغ');
+    if (navigator.msSaveOrOpenBlob) {
+      navigator.msSaveOrOpenBlob(blob, filename);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    a.rel = 'noopener';
     document.body.appendChild(a);
-    a.click();
-    a.remove();
-    // Give the browser time to begin the download before freeing the URL.
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    try {
+      a.click();
+    } finally {
+      a.remove();
+      // Mobile browsers can take longer to hand a large blob to Downloads.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  }
+
+  function makeFilename(format) {
+    const cfg = getConfig();
+    const label = cfg && (cfg.name || cfg.title) ? String(cfg.name || cfg.title) : 'design';
+    const safeLabel = label.normalize('NFKC').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, '-').slice(0, 48) || 'design';
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    return 'frameo-' + safeLabel + '-' + stamp + '.' + format;
   }
 
   // Returns a Promise that resolves when the download has been triggered.
@@ -95,14 +112,14 @@ const Export = (() => {
         temp.renderAll();
 
         const lower = temp.lowerCanvasEl;
-        const name = filename || ('frame-studio-' + Date.now() + '.' + format);
+        const name = filename || makeFilename(format);
         const mime = format === 'png' ? 'image/png' : 'image/jpeg';
         const quality = format === 'png' ? undefined : 0.95;
 
         const onBlob = (blob) => {
           temp.dispose();
           if (!blob) { reject(new Error('تعذّر إنشاء ملف الصورة')); return; }
-          try { downloadBlob(blob, name); resolve(); }
+          try { downloadBlob(blob, name); resolve(name); }
           catch (e) { reject(e); }
         };
 

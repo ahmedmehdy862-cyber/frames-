@@ -84,7 +84,10 @@ const Editor = (() => {
       selection: false
     });
     canvas.on('object:moving', event => {
-      if (event.target === userImage) clampImagePosition();
+      if (event.target === userImage) {
+        clampImagePosition();
+        syncPhotoNudge();
+      }
     });
     fitCanvas();
     window.addEventListener('resize', scheduleFitCanvas, { passive: true });
@@ -543,7 +546,20 @@ const Editor = (() => {
   }
 
   function syncPhotoNudge() {
-    if (el.photoNudge) el.photoNudge.hidden = !(userImage && frameReady);
+    if (!el.photoNudge) return;
+    const active = !!(userImage && frameReady && frameConfig && frameConfig.photoArea);
+    el.photoNudge.hidden = !active;
+    if (!active) return;
+    const pa = frameConfig.photoArea;
+    [
+      { key: 'x', center: pa.x + pa.width / 2, travel: Math.max(0, (userImage.getScaledWidth() - pa.width) / 2), pos: userImage.left },
+      { key: 'y', center: pa.y + pa.height / 2, travel: Math.max(0, (userImage.getScaledHeight() - pa.height) / 2), pos: userImage.top }
+    ].forEach(axis => {
+      const input = el.photoNudge.querySelector('[data-photo-axis="' + axis.key + '"]');
+      if (!input) return;
+      input.disabled = axis.travel < 0.5;
+      input.value = axis.travel < 0.5 ? '50' : String(Math.max(0, Math.min(100, Math.round(50 + ((axis.pos - axis.center) / axis.travel) * 50))));
+    });
   }
 
   function isLayerHidden(id) {
@@ -1053,16 +1069,20 @@ const Editor = (() => {
     el.zoomIn.addEventListener('click', () => zoomTo(Math.min(+el.zoomSlider.value + 10, 300)));
     el.zoomOut.addEventListener('click', () => zoomTo(Math.max(+el.zoomSlider.value - 10, 100)));
     el.resetImage.addEventListener('click', resetImagePos);
-    document.querySelectorAll('[data-photo-nudge]').forEach(button => {
-      button.addEventListener('click', () => {
+    document.querySelectorAll('[data-photo-axis]').forEach(input => {
+      input.addEventListener('input', () => {
         if (!userImage || !frameConfig) return;
-        const step = 12 / Math.max(canvas.getZoom(), 0.1);
-        const delta = {
-          up: [0, -step], right: [step, 0], down: [0, step], left: [-step, 0]
-        }[button.dataset.photoNudge] || [0, 0];
-        userImage.set({ left: userImage.left + delta[0], top: userImage.top + delta[1] });
+        const pa = frameConfig.photoArea;
+        const horizontal = input.dataset.photoAxis === 'x';
+        const center = horizontal ? pa.x + pa.width / 2 : pa.y + pa.height / 2;
+        const imageSize = horizontal ? userImage.getScaledWidth() : userImage.getScaledHeight();
+        const areaSize = horizontal ? pa.width : pa.height;
+        const travel = Math.max(0, (imageSize - areaSize) / 2);
+        const position = center + ((+input.value - 50) / 50) * travel;
+        userImage.set(horizontal ? { left: position } : { top: position });
         clampImagePosition();
         canvas.requestRenderAll();
+        syncPhotoNudge();
       });
     });
   }
@@ -1077,6 +1097,7 @@ const Editor = (() => {
     userImage.set({ scaleX: base * (pct / 100), scaleY: base * (pct / 100) });
     clampImagePosition();
     canvas.renderAll();
+    syncPhotoNudge();
   }
 
   function updateZoom(v) { el.zoomSlider.value = v; el.zoomValue.textContent = v + '%'; }

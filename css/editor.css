@@ -621,13 +621,20 @@
 .canvas-controls .form-range { width: 130px; }
 
 .photo-nudge {
-  display: flex; align-items: center; gap: 5px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 10px;
+  flex: 1 1 250px; min-width: 220px; max-width: 360px;
   padding-inline-start: var(--sp-sm);
   border-inline-start: 1px solid rgba(201,163,92,0.2);
 }
-.ctrl-btn--nudge {
-  width: 34px; height: 34px; min-width: 34px;
-  font-size: 1rem; line-height: 1;
+.photo-axis {
+  display: grid; grid-template-columns: auto minmax(56px, 1fr); align-items: center; gap: 6px;
+  min-width: 0;
+}
+.photo-axis__label {
+  color: var(--text-muted); font-size: 0.68rem; font-weight: 700; white-space: nowrap;
+}
+.canvas-controls .photo-axis__range {
+  width: 100%; min-width: 0; height: 36px; direction: ltr; touch-action: pan-x;
 }
 
 .canvas-controls .form-range::-webkit-slider-thumb {

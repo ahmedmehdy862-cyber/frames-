@@ -126,8 +126,10 @@
 
   .canvas-controls .zoom-row { gap: 8px; }
   .canvas-controls .form-range { width: 84px; }
-  .photo-nudge { gap: 8px; }
-  .ctrl-btn--nudge { width: 40px; height: 40px; }
+  .photo-nudge { gap: 8px; min-width: 0; }
+  .photo-axis { grid-template-columns: 1fr; gap: 2px; }
+  .photo-axis__label { font-size: 0.65rem; }
+  .canvas-controls .photo-axis__range { height: 38px; }
 }
 
 /* ---------- هاتف صغير ---------- */

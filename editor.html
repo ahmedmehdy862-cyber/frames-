@@ -205,11 +205,14 @@
             إعادة ضبط
           </button>
           <div class="photo-nudge" id="photoNudge" role="group" aria-label="تحريك الصورة داخل مساحة التصميم" hidden>
-            <span class="ctrl-label">تحريك</span>
-            <button type="button" class="ctrl-btn ctrl-btn--nudge" data-photo-nudge="up" aria-label="تحريك الصورة لأعلى">↑</button>
-            <button type="button" class="ctrl-btn ctrl-btn--nudge" data-photo-nudge="left" aria-label="تحريك الصورة لليسار">←</button>
-            <button type="button" class="ctrl-btn ctrl-btn--nudge" data-photo-nudge="down" aria-label="تحريك الصورة لأسفل">↓</button>
-            <button type="button" class="ctrl-btn ctrl-btn--nudge" data-photo-nudge="right" aria-label="تحريك الصورة لليمين">→</button>
+            <label class="photo-axis">
+              <span class="photo-axis__label">يمين / شمال</span>
+              <input class="form-range photo-axis__range" type="range" min="0" max="100" value="50" data-photo-axis="x" aria-label="تحريك الصورة يميناً ويساراً">
+            </label>
+            <label class="photo-axis">
+              <span class="photo-axis__label">فوق / تحت</span>
+              <input class="form-range photo-axis__range" type="range" min="0" max="100" value="50" data-photo-axis="y" aria-label="تحريك الصورة لأعلى ولأسفل">
+            </label>
           </div>
         </div>
       </div>
